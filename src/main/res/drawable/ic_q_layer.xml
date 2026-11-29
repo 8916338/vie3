@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="17dp"
+    android:height="17dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 层叠窗口：后台 / 多窗口 -->
+    <path
+        android:pathData="M8,4 L20,4 A1.5,1.5 0 0,1 21.5,5.5 L21.5,13 A1.5,1.5 0 0,1 20,14.5 L8,14.5 A1.5,1.5 0 0,1 6.5,13 L6.5,5.5 A1.5,1.5 0 0,1 8,4 Z"
+        android:strokeColor="#FF8B96A5"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M4.5,9 L3.5,9 A1.5,1.5 0 0,0 2,10.5 L2,18.5 A1.5,1.5 0 0,0 3.5,20 L15.5,20 A1.5,1.5 0 0,0 17,18.5 L17,17.5"
+        android:strokeColor="#FF8B96A5"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+</vector>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 悬浮球菜单「下载」图标：与其它图标同一套 24×24 描边风格 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="17dp"
+    android:height="17dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 向下箭头 -->
+    <path
+        android:pathData="M12,3.5 L12,15"
+        android:strokeColor="#FF8B96A5"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <path
+        android:pathData="M7,10.5 L12,15.5 L17,10.5"
+        android:strokeColor="#FF8B96A5"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+    <!-- 底部托盘 -->
+    <path
+        android:pathData="M4,16.5 L4,19 a1.5,1.5 0 0,0 1.5,1.5 L18.5,20.5 a1.5,1.5 0 0,0 1.5,-1.5 L20,16.5"
+        android:strokeColor="#FF8B96A5"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="@android:color/transparent" />
+</vector>

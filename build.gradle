@@ -1,0 +1,29 @@
+// 单模块工程：根目录就是 app 模块，源码在标准位置 src/main
+plugins {
+    id 'com.android.application' version '8.5.2'
+}
+
+android {
+    namespace 'com.shanqiu.app'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.shanqiu.app"
+        minSdk 21
+        targetSdk 35
+        versionCode 47
+        versionName "1.0.29"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+}

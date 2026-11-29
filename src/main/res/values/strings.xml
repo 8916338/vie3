@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">闪电球</string>
+    <string name="loading">正在加载…</string>
+    <string name="tip_image">图片</string>
+    <string name="tip_link">链接</string>
+    <string name="act_save_img">保存图片到相册</string>
+    <string name="act_copy_img">复制图片地址</string>
+    <string name="act_open_browser">用系统浏览器打开</string>
+    <string name="act_copy_link">复制链接</string>
+    <string name="act_download">下载文件</string>
+    <string name="act_install">下载并安装</string>
+    <string name="act_open_app">在对应 App 中打开</string>
+    <string name="act_share">分享</string>
+    <string name="act_open">打开文件</string>
+    <string name="act_open_downloads">打开下载目录</string>
+    <string name="cancel">取消</string>
+</resources>

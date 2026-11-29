@@ -1,0 +1,272 @@
+{
+  "appName": "闪电球",
+  "packageName": "com.shanqiu.app",
+  "versionCode": 48,
+  "versionName": "1.0.30",
+  "online": "",
+  "fabText": "",
+  "allowUserBookmarks": true,
+  "bookmarkBackup": false,
+  "coffee": {
+    "qr": "https://0.wudaozhe.net/vip/zsm.jpg",
+    "qq": "1480570637",
+    "tip": "微信扫码•长按二维码可保存到相册"
+  },
+  "bookmarks": [
+    {
+      "name": "接口大全在线版",
+      "url": "https://0.wudaozhe.net"
+    },
+    {
+      "title": "接口大全本地版",
+      "file": "api.html",
+      "home": true,
+      "start": true
+    }
+  ],
+  "startPages": [
+    {
+      "name": "首页",
+      "file": "index.html"
+    },
+    {
+      "name": "接口大全本地版",
+      "file": "api.html"
+    },
+    {
+      "name": "接口大全在线版",
+      "url": "https://0.wudaozhe.net"
+    }
+  ],
+  "icon": "icon/logo.jpg",
+  "iconBackground": "",
+  "obfuscate": {
+    "enabled": true,
+    "key": ""
+  },
+  "update": {
+    "enabled": true,
+    "url": "https://0.wudaozhe.net/sdq/update.json",
+    "delaySeconds": 6,
+    "ignoreDays": 7,
+    "hint": "",
+    "changelog": "播放器画面改成居中显示，新增显示模式按钮（点一次换一个）：适应 / 拉伸 / 裁剪 / 16:9（竖屏 9:16）；全屏与网页播放切换不再等待，退出播放器会把进度交还网页接着播；加入列队或开始缓存后，下载记录里立刻能看到「缓存中」，完成变「已完成」、失败写明原因；修好 http://www.kptxt.com/ 白板（该域名曾被误当广告拦截，主文档也不再受广告规则影响）"
+  },
+  "fab": {
+    "enabled": true,
+    "_note": "toolbar = 弹窗靠球那一侧的横向图标条，row=1/2 分排；sections = 列表板块；more = 「更多」面板。每一项都能改 title、用 enabled 隐藏、按数组顺序排序。",
+    "toolbar": [
+      {
+        "id": "refresh",
+        "title": "刷新",
+        "enabled": true,
+        "row": 2
+      },
+      {
+        "id": "forward",
+        "title": "前进",
+        "enabled": true,
+        "row": 2
+      },
+      {
+        "id": "history",
+        "title": "历史",
+        "enabled": true,
+        "row": 2
+      },
+      {
+        "id": "background",
+        "title": "后台",
+        "enabled": true,
+        "row": 2
+      },
+      {
+        "id": "bookmark",
+        "title": "收藏",
+        "enabled": true,
+        "row": 2
+      },
+      {
+        "id": "home",
+        "title": "首页",
+        "enabled": true,
+        "row": 1
+      },
+      {
+        "id": "back",
+        "title": "后退",
+        "enabled": true,
+        "row": 1
+      },
+      {
+        "id": "find",
+        "title": "查找",
+        "enabled": true,
+        "row": 1
+      },
+      {
+        "id": "scan",
+        "title": "扫描",
+        "enabled": true,
+        "row": 1
+      },
+      {
+        "id": "share",
+        "title": "分享",
+        "enabled": true,
+        "row": 1
+      },
+      {
+        "id": "more",
+        "title": "更多",
+        "enabled": true,
+        "row": 1
+      }
+    ],
+    "sections": [
+      {
+        "id": "openurl",
+        "title": "转到网址",
+        "enabled": true
+      },
+      {
+        "id": "guard",
+        "title": "拦截管理",
+        "enabled": true
+      },
+      {
+        "id": "background",
+        "title": "后台",
+        "enabled": true
+      },
+      {
+        "id": "bookmarks",
+        "title": "书签",
+        "enabled": true
+      },
+      {
+        "id": "bookmark",
+        "title": "收藏本页",
+        "enabled": false
+      },
+      {
+        "id": "pages",
+        "title": "更多页面",
+        "enabled": false
+      },
+      {
+        "id": "history",
+        "title": "历史",
+        "enabled": false
+      },
+      {
+        "id": "find",
+        "title": "页面查找",
+        "enabled": false
+      },
+      {
+        "id": "coffee",
+        "title": "赞助",
+        "enabled": false
+      },
+      {
+        "id": "more",
+        "title": "更多",
+        "enabled": false
+      }
+    ],
+    "more": [
+      {
+        "id": "update",
+        "title": "检查更新",
+        "enabled": true
+      },
+      {
+        "id": "privacy",
+        "title": "隐私模式",
+        "enabled": true
+      },
+      {
+        "id": "plugin",
+        "title": "插件",
+        "enabled": true
+      },
+      {
+        "id": "desktop",
+        "title": "网页版本",
+        "enabled": true
+      },
+      {
+        "id": "ua",
+        "title": "浏览器标识",
+        "enabled": true
+      },
+      {
+        "id": "orient",
+        "title": "屏幕方向",
+        "enabled": true
+      },
+      {
+        "id": "font",
+        "title": "字体大小",
+        "enabled": true
+      },
+      {
+        "id": "theme",
+        "title": "主题",
+        "enabled": true
+      },
+      {
+        "id": "start",
+        "title": "初始页",
+        "enabled": true
+      },
+      {
+        "id": "player",
+        "title": "视频播放器",
+        "enabled": true
+      },
+      {
+        "id": "sniff",
+        "title": "视频嗅探",
+        "enabled": true
+      },
+      {
+        "id": "coffee",
+        "title": "赞助",
+        "enabled": true
+      }
+    ]
+  },
+  "features": {
+    "downloads": false,
+    "history": true,
+    "update": true,
+    "background": true
+  },
+  "builtinPlugins": {
+    "enabled": true,
+    "_note": "随包内置的插件。file 指向 assets 里的 .js 原始文件；enabled 是默认开关，用户可在「插件」里关掉但不能删除。源码按版本自动覆盖。",
+    "items": [
+      {
+        "file": "github-zh.js",
+        "enabled": true
+      }
+    ]
+  },
+  "pages": [
+    {
+      "title": "首页",
+      "file": "index.html",
+      "home": true,
+      "start": true
+    },
+    {
+      "title": "接口大全本地版",
+      "file": "api.html"
+    }
+  ],
+  "apkUploadDir": "https://0.wudaozhe.net/sdq/",
+  "certSha256": "56cf254fcab6474d9513df92e2dff45cbf66ffca1475a302f85e5a3e3b98c1dd",
+  "changelog": "1.0.25 播放器：画面居中（不再靠边靠顶），底栏新增显示模式按钮，循环切换 适应→拉伸→裁剪→16:9/9:16，跟着横竖屏走；全屏与网页切换不等待：进全屏当场用地址+进度起播，清单每次重拉、分片优先读缓存没有就边下边发，退出把进度还给网页播放器；下载记录：入列队/开始缓存立刻生成「缓存中」条目，完成变已完成，失败写明下到几片；白板修复：kptxt.com 曾被误列入广告拦截名单，已移除并自动清理本地旧规则，主文档不再被广告规则拦截"
+}

@@ -1,0 +1,883 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>插件开发攻略</title><style>
+:root{color-scheme:light dark}
+body{font:15px/1.75 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;max-width:820px;margin:0 auto;padding:20px 18px 60px;color:#222;background:#fff}
+h1{font-size:24px;border-bottom:2px solid #2196F3;padding-bottom:10px}
+h2{font-size:20px;margin-top:32px;border-left:4px solid #2196F3;padding-left:10px}
+h3{font-size:17px;margin-top:24px;color:#333}
+code{background:#f2f4f7;padding:1px 5px;border-radius:4px;font-size:13px}
+pre{background:#f6f8fa;padding:14px;border-radius:8px;overflow-x:auto;border:1px solid #e3e8ef}
+pre code{background:none;padding:0;font-size:12.5px;line-height:1.55}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:13.5px}
+th,td{border:1px solid #d9dfe6;padding:7px 9px;text-align:left;vertical-align:top}
+th{background:#eef4fb}
+blockquote{border-left:4px solid #2196F3;margin:14px 0;padding:8px 14px;background:#f4f9ff;color:#444}
+a{color:#1565C0}
+hr{border:0;border-top:1px solid #e3e8ef;margin:28px 0}
+@media (prefers-color-scheme:dark){body{background:#15181c;color:#dfe3e8}h1,h2,h3{color:#f0f2f5}code{background:#262b31}pre{background:#1c2026;border-color:#2c323a}th{background:#232a33}th,td{border-color:#333b45}blockquote{background:#1c2632;color:#cbd5e1}a{color:#7ab6ff}hr{border-color:#2c323a}}
+</style></head><body><h1 id="js">闪电球 · JS 插件开发攻略</h1>
+<blockquote>
+<p>面向第三方开发者。读完这份文档，你应该能写出一个「装上就能用、换页不失效、出错看得见原因」的插件。
+文档里的每条结论都对应浏览器里的真实实现（<code>PluginStore</code> / <code>PluginRuntime</code> / <code>PluginMenu</code>），不是「大概应该」。</p>
+</blockquote>
+<hr />
+<h2 id="0">0. 三分钟上手</h2>
+<p>一份能装进闪电球的插件，最小形态就是下面这样。它已经包含了<strong>必须有的四件套</strong>：元数据头、立即执行函数、全局守卫、按站点声明。</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// ==UserScript==</span>
+<span class="c1">// @name         我的插件</span>
+<span class="c1">// @namespace    me.plugin.demo</span>
+<span class="c1">// @version      1.0.0</span>
+<span class="c1">// @match        https://example.com/*</span>
+<span class="c1">// ==/UserScript==</span>
+
+<span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="s1">&#39;use strict&#39;</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">window</span><span class="p">.</span><span class="nx">__myPlugin</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">  </span><span class="nb">window</span><span class="p">.</span><span class="nx">__myPlugin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+
+<span class="w">  </span><span class="nb">document</span><span class="p">.</span><span class="nx">documentElement</span><span class="p">.</span><span class="nx">style</span><span class="p">.</span><span class="nx">setProperty</span><span class="p">(</span><span class="s1">&#39;--brand&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;#e91e63&#39;</span><span class="p">);</span>
+<span class="p">})();</span>
+</code></pre></div>
+
+<p>装进去的路径：「更多」→「插件」→「＋ 安装插件」→ 粘一个 <code>.js</code> 地址，或者点右边的文件夹从手机里选文件。</p>
+<hr />
+<h2 id="_1">一、插件在这个浏览器里能做什么</h2>
+<p>插件运行在<strong>网页自己的 JavaScript 环境</strong>里，和页面脚本同一个世界（不是隔离沙箱）。这意味着能力很大，边界也很明确。</p>
+<h3 id="11">1.1 能力总表</h3>
+<table>
+<thead>
+<tr>
+<th>能力</th>
+<th>具体能做</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>改 DOM</td>
+<td>增删节点、改文字、改属性、插入样式表、改 <code>document.title</code></td>
+<td>最常见用途：汉化、精简、去广告、换配色</td>
+</tr>
+<tr>
+<td>注入 CSS</td>
+<td><code>document.createElement('style')</code> 或改 <code>documentElement.style</code></td>
+<td>页面无 CSP 限制，内联样式可用</td>
+</tr>
+<tr>
+<td>读页面数据</td>
+<td>任何页面上能看到的文本、链接、<code>data-*</code>、<code>JSON</code> 脚本块</td>
+<td>可做导出、剪贴板、复制为 Markdown</td>
+</tr>
+<tr>
+<td>监听事件</td>
+<td>点击、滚动、键盘、<code>turbo:load</code>、<code>pjax:end</code>、<code>popstate</code>、<code>hashchange</code></td>
+<td>SPA 换页必须监听，见 §2.8</td>
+</tr>
+<tr>
+<td>观察 DOM</td>
+<td><code>MutationObserver</code>（含 <code>characterData</code>）</td>
+<td>React/Vue 会<strong>原地改文本</strong>，不监听 <code>characterData</code> 会漏一半</td>
+</tr>
+<tr>
+<td>本地存储</td>
+<td><code>localStorage</code>、<code>sessionStorage</code>、<code>indexedDB</code></td>
+<td>已开启，插件可记住自己的开关与设置；隐私模式下会被清空</td>
+</tr>
+<tr>
+<td>网络请求</td>
+<td><code>fetch</code>、<code>XMLHttpRequest</code></td>
+<td>同源受浏览器规则约束；跨域看对方 CORS，和桌面浏览器一致</td>
+</tr>
+<tr>
+<td>媒体</td>
+<td>播放/暂停/调速 <code>&lt;video&gt;</code>/<code>&lt;audio&gt;</code>，读 <code>currentSrc</code></td>
+<td>页面里的视频一旦开播，壳会自动接管为可全屏浮层播放器</td>
+</tr>
+<tr>
+<td>弹窗与跳转</td>
+<td><code>alert/confirm/prompt</code>、<code>location.href</code>、<code>window.open</code></td>
+<td><code>alert</code> 可能被壳的「网页控制」拦下排队，见 §6.2</td>
+</tr>
+<tr>
+<td>原生桥</td>
+<td><code>window.vieShell.onVideoPlay(url)</code></td>
+<td>唯一暴露的原生接口，见 §6.3</td>
+</tr>
+</tbody>
+</table>
+<h3 id="12">1.2 天生做不到的事（别在这上面浪费时间）</h3>
+<table>
+<thead>
+<tr>
+<th>做不到</th>
+<th>原因</th>
+<th>替代做法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>注入到 <strong>iframe / Shadow DOM</strong> 内部</td>
+<td>壳只在主文档执行一次插件</td>
+<td>主文档里能用 <code>postMessage</code> 的，自己发消息给 iframe</td>
+</tr>
+<tr>
+<td>用 <code>@require</code> / <code>@resource</code> 加载外部库</td>
+<td>壳不实现这些字段，只认 §2.1 列出的字段</td>
+<td>把依赖打成一个自包含文件，或运行时 <code>fetch</code> 后 <code>eval</code></td>
+</tr>
+<tr>
+<td>用 <code>GM_setValue</code> / <code>GM_xmlhttpRequest</code> 等油猴 API</td>
+<td>没有实现 <code>@grant</code> 体系，<code>GM_*</code> 全部不存在</td>
+<td><code>localStorage</code> 代替存储；<code>fetch</code> 代替跨域请求</td>
+</tr>
+<tr>
+<td>拦截或改写网页发出的请求</td>
+<td>请求层在原生侧（只有视频嗅探，且只读）</td>
+<td>只能改 DOM 与使用 <code>fetch</code> 自己发请求</td>
+</tr>
+<tr>
+<td>篡改 Cookie、伪装来源、跨域读别人页面</td>
+<td>Android WebView 标准安全模型</td>
+<td>—</td>
+</tr>
+<tr>
+<td>装 Service Worker、做离线缓存</td>
+<td>WebView 限制</td>
+<td>—</td>
+</tr>
+<tr>
+<td>用 <code>document.write</code> 重写整页</td>
+<td>注入时机在 <code>onPageFinished</code>，文档已关闭，<code>document.write</code> 会清空页面</td>
+<td>直接操作 DOM</td>
+</tr>
+<tr>
+<td>等待 <code>@run-at document-start</code> 早于页面脚本执行</td>
+<td>壳固定注入时机，见 §2.7</td>
+<td>用「守卫 + 轮询」在页面就绪后补上</td>
+</tr>
+</tbody>
+</table>
+<h3 id="13">1.3 注入时机（决定了你该怎么写）</h3>
+<div class="codehilite"><pre><span></span><code><span class="err">用户点链接</span>
+<span class="w">  </span><span class="err">└─</span><span class="w"> </span><span class="n">WebView</span><span class="w"> </span><span class="err">加载</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">onPageStarted</span><span class="err">（壳自己的进度条）</span>
+<span class="w">       </span><span class="err">└─</span><span class="w"> </span><span class="err">页面</span><span class="w"> </span><span class="n">onload</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="n">onPageFinished</span>
+<span class="w">            </span><span class="err">└─</span><span class="w"> </span><span class="n">PluginRuntime</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
+<span class="w">                 </span><span class="err">├─</span><span class="w"> </span><span class="err">按</span><span class="w"> </span><span class="err">@</span><span class="k">match</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="err">@</span><span class="n">include</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="err">@</span><span class="n">exclude</span><span class="w"> </span><span class="err">找出该跑的插件</span>
+<span class="w">                 </span><span class="err">├─</span><span class="w"> </span><span class="err">逐个</span><span class="w"> </span><span class="n">evaluateJavascript</span><span class="p">(</span><span class="s2">&quot;(function(){try{ &lt;你的代码&gt; ;return &#39;&#39;;}catch(e){...}})()&quot;</span><span class="p">)</span>
+<span class="w">                 </span><span class="err">├─</span><span class="w"> </span><span class="err">回调拿到</span><span class="w"> </span><span class="s1">&#39;&#39;</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="err">记成功</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="err">底部胶囊「×××</span><span class="w"> </span><span class="err">已生效</span><span class="w"> </span><span class="err">·</span><span class="w"> </span><span class="err">点这里管理」（</span><span class="mi">5</span><span class="w"> </span><span class="err">秒后自己让开）</span>
+<span class="w">                 </span><span class="err">└─</span><span class="w"> </span><span class="err">回调拿到报错</span><span class="w"> </span><span class="err">→</span><span class="w"> </span><span class="err">胶囊变红字「插件运行出错</span><span class="w"> </span><span class="err">·</span><span class="w"> </span><span class="err">点这里查看」</span>
+</code></pre></div>
+
+<p>推论，也是本文档反复强调的三条：</p>
+<ol>
+<li><strong>你的代码会被包进一层 <code>function(){ try { … } }</code></strong> —— 所以你可以直接写 <code>return</code> 提前退出，语法上合法。</li>
+<li><strong>每次页面加载（含刷新、站内跳转）都会重新注入一次</strong> —— 不需要自己判断「是不是第一次」。</li>
+<li><strong>注入时机在 <code>onPageFinished</code></strong>，此时 <code>document.body</code> 一般已存在，但页面自己的 JS 可能还在继续改 DOM —— 必须挂 <code>MutationObserver</code>，不能只翻一遍就收工。</li>
+</ol>
+<hr />
+<h2 id="_2">二、格式规则（安装契约）</h2>
+<h3 id="21-8">2.1 元数据头：只认这 8 个字段</h3>
+<p>插件开头必须是下面这块注释，第一行 <code>==UserScript==</code>，最后一行 <code>==/UserScript==</code>：</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>是否必填</th>
+<th>作用</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@name</code></td>
+<td><strong>强烈建议填</strong></td>
+<td>插件名，也是<strong>升级认亲的唯一依据</strong></td>
+<td>与 <code>@namespace</code> 一起哈希成插件 id；不填时会被命名为「&lt;域名&gt; 插件」或「未命名插件」</td>
+</tr>
+<tr>
+<td><code>@name:zh-CN</code></td>
+<td>选填</td>
+<td>中文显示名，管理列表优先显示它</td>
+<td><code>@name:zh</code> 也认</td>
+</tr>
+<tr>
+<td><code>@namespace</code></td>
+<td>选填</td>
+<td>命名空间，避免与他人同名</td>
+<td>建议 <code>你的域名.用途</code></td>
+</tr>
+<tr>
+<td><code>@version</code></td>
+<td>选填</td>
+<td>版本号，只用于展示</td>
+<td>不参与升级比对</td>
+</tr>
+<tr>
+<td><code>@description</code></td>
+<td>选填</td>
+<td>简介</td>
+<td>当前界面未展示，留给以后</td>
+</tr>
+<tr>
+<td><code>@author</code></td>
+<td>选填</td>
+<td>作者</td>
+<td>同上</td>
+</tr>
+<tr>
+<td><code>@match</code> / <code>@include</code></td>
+<td><strong>必填</strong>（可用安装框兜底）</td>
+<td>在哪些网址生效，可写多行</td>
+<td>两个字段等价，都可多行；不写见 §2.3</td>
+</tr>
+<tr>
+<td><code>@exclude</code></td>
+<td>选填</td>
+<td>在匹配到的网址里排除某些路径，可写多行</td>
+<td>匹配到 <code>@exclude</code> 就不注入</td>
+</tr>
+<tr>
+<td><code>@run-at</code></td>
+<td>选填</td>
+<td>兼容油猴写法而保留</td>
+<td><strong>壳不使用</strong>，实际时机见 §1.3</td>
+</tr>
+</tbody>
+</table>
+<p>其他字段（<code>@grant</code>、<code>@require</code>、<code>@icon</code>、<code>@updateURL</code>…）不会被解析，写了不报错也不起作用。</p>
+<blockquote>
+<p><strong>格式细节</strong>：字段值里可以有空格（如 <code>@name  GitHub 中文化</code>），也可以写成 <code>//@name xxx</code> 或 <code>// @name:zh-CN xxx</code>。解析用逐行正则 <code>^\s*//\s*@([A-Za-z0-9:_-]+)\s+(.+?)\s*$</code>，只扫描头部块内、且以 <code>//</code> 开头的行。所以 <code>@name</code> 后面必须有空格再跟值，也不能用 <code>/* */</code> 写元数据。</p>
+</blockquote>
+<h3 id="22">2.2 网址匹配规则（照着抄就行）</h3>
+<div class="codehilite"><pre><span></span><code>[协议]://主机/路径      只支持 * 通配，没有 ?、[]、正则
+</code></pre></div>
+
+<table>
+<thead>
+<tr>
+<th>你写的</th>
+<th>能匹配</th>
+<th>不能匹配</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>https://example.com/*</code></td>
+<td><code>https://example.com/a/b?x=1</code></td>
+<td><code>http://example.com/</code>（协议不同）、<code>https://www.example.com/</code>（主机不同）</td>
+</tr>
+<tr>
+<td><code>https://*.example.com/*</code></td>
+<td><code>https://a.example.com/x</code>、<code>https://b.example.com/</code></td>
+<td><code>https://example.com/</code>（<code>*</code> 至少要吃掉一个字符，主域要另写一行）</td>
+</tr>
+<tr>
+<td><code>*://example.com/*</code></td>
+<td>http 与 https 皆可</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>https://example.com/admin/*</code></td>
+<td><code>https://example.com/admin/users</code></td>
+<td><code>https://example.com/user/admin</code></td>
+</tr>
+</tbody>
+</table>
+<p>几点容易踩的：</p>
+<ul>
+<li>主机名与路径都只支持 <code>*</code>，没有 <code>?</code>、<code>[]</code>、正则；<code>*</code> 会跨层级匹配（<code>https://example.com/*</code> 也能匹配 <code>/a/b/c</code>）。</li>
+<li>匹配时<strong>路径包含查询串</strong>：<code>/search?q=1</code> 是拿 <code>/search?q=1</code> 去比对模式的。所以写 <code>/*</code> 最稳；写死路径如 <code>/search</code> 的话，带参数的地址就匹配不上。</li>
+<li><code>@exclude</code> 优先于 <code>@match</code>：只要命中任一 <code>@exclude</code> 就不注入。</li>
+<li>壳判断「要不要注入」用的是 <code>onPageFinished</code> 拿到的那个地址（重定向之后），不是点击时的地址。</li>
+</ul>
+<p>想看子域又不想漏主域，就写两行：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// @match        https://example.com/*</span>
+<span class="c1">// @match        https://*.example.com/*</span>
+</code></pre></div>
+
+<h3 id="23-match">2.3 没写 <code>@match</code> 会怎样</h3>
+<ul>
+<li><strong>从网址安装</strong>：壳把「声明这个插件的那台主机」当默认站点，自动补成 <code>*://&lt;主机&gt;/*</code>，能装能用。</li>
+<li><strong>从本地文件安装</strong>：没有主机可推断，安装框会要求你在第二个输入框「适用网址」里填一个（如 <code>github.com</code>），填了就按 <code>*://github.com/*</code> 处理；不填则直接拒绝，并提示「插件里没写 @match（适用网站）」。</li>
+</ul>
+<blockquote>
+<p>这只是兜底。<strong>正规做法永远是自己在头部写 <code>@match</code></strong>，否则用户从哪台机器装、就只能在那个域名生效，换 CDN 就失效。</p>
+</blockquote>
+<h3 id="24-utf-8-bomjs-2mb">2.4 文件形态：UTF-8、无 BOM、<code>.js</code> 结尾、≤ 2MB</h3>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>要求</th>
+<th>为什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>编码</td>
+<td>UTF-8</td>
+<td>壳按 UTF-8 解码；GBK 写的中文会变乱码</td>
+</tr>
+<tr>
+<td>BOM</td>
+<td>不要</td>
+<td>安装时会自动剥掉，但带来的乱码问题很难自查，直接从源头避免</td>
+</tr>
+<tr>
+<td>后缀</td>
+<td><code>.js</code> / <code>.user.js</code></td>
+<td>选文件时是 <code>*/*</code>，后缀不影响识别，但用户按后缀找你</td>
+</tr>
+<tr>
+<td>单文件</td>
+<td>自包含，无外部依赖</td>
+<td>见 §1.2</td>
+</tr>
+<tr>
+<td>大小</td>
+<td><strong>≤ 2 MB</strong></td>
+<td>超过直接拒绝：「插件太大（超过 2MB）」；1897 条词表的 GitHub 汉化插件约 90 KB，正常用远远够</td>
+</tr>
+</tbody>
+</table>
+<h3 id="25">2.5 安装时的三道自动兜底</h3>
+<p>壳不会因为「下载方式不优雅」而拒收，安装前会做三步清洗（<code>PluginStore.normalize</code>）：</p>
+<ol>
+<li>去掉 UTF-8 BOM。</li>
+<li>内容像 HTML（含 <code>&lt;html</code> / <code>&lt;head</code> / <code>&lt;body</code> / <code>&lt;pre</code>）→ 取 <code>&lt;pre&gt;</code> 里的正文，反转义 <code>&amp;lt; &amp;gt; &amp;quot; &amp;#39; &amp;#x27; &amp;nbsp; &amp;amp;</code>，再剥掉残余标签。解决安卓上「.js 被存成 .js.html」。</li>
+<li>内容像 JSON 对象 → 依次尝试 <code>content</code> / <code>body</code> / <code>code</code> / <code>text</code> / <code>data</code> / <code>source</code> / <code>script</code> 字段，取出真正的源码。解决网盘、接口把源码塞进 JSON 转义串。</li>
+</ol>
+<p>然后做<strong>语法预检</strong>（<code>PluginRuntime.syntaxProblem</code>），检出就当场拒绝并说明原因：</p>
+<table>
+<thead>
+<tr>
+<th>检出</th>
+<th>报错文案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>是 HTML 页面</td>
+<td>「这是一份网页（HTML），不是脚本。多半是下载后存成了 .js.html…」</td>
+</tr>
+<tr>
+<td>是 JSON 数据</td>
+<td>「这是一段 JSON 数据，不是脚本」</td>
+</tr>
+<tr>
+<td>括号不配对</td>
+<td>「括号不匹配（第 N 行多了一个 X）」</td>
+</tr>
+<tr>
+<td>引号没闭合 / 被截断</td>
+<td>「字符串没有闭合，文件可能被截断了」</td>
+</tr>
+<tr>
+<td>括号数量不配对（多半没下完）</td>
+<td>「括号不匹配，文件可能没下载完整（可重新下载一次再装）」</td>
+</tr>
+<tr>
+<td>内容太短</td>
+<td>「内容是空的」</td>
+</tr>
+</tbody>
+</table>
+<p>预检器认得字符串、转义、正则字面量、行注释、块注释，所以 <code>// 中文 http://x</code> 这类不会被误判成「括号不匹配」。但<strong>它只查结构，不查语义</strong>——写错 API 名它发现不了，要到运行时才在胶囊上报错。</p>
+<h3 id="26">2.6 升级与重装</h3>
+<ul>
+<li>插件 id = <code>"p" + hex(|hash(namespace + "|" + name)|)</code>。<strong><code>@namespace</code> + <code>@name</code> 不变 = 同一份插件</strong>，再装就是原地升级，<code>id</code>、启用状态、首次提示记录都保留。</li>
+<li>只改 <code>@version</code> 不算新插件；改了 <code>@name</code> 就成了另一份插件，旧的还留在列表里。</li>
+<li>源码会被复制进浏览器私有目录，「换成新版本」和「原文件已删除」互不影响。</li>
+</ul>
+<h3 id="27-run-at">2.7 <code>@run-at</code> 为什么不生效</h3>
+<p>壳固定在一个时机注入（§1.3）。<code>@run-at document-start</code> 这类期望在此处没有意义。<strong>不要依赖「我一定比页面脚本先跑」</strong>，你的插件必须是「随时被调用都安全」的：</p>
+<div class="codehilite"><pre><span></span><code><span class="kd">function</span><span class="w"> </span><span class="nx">run</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">started</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="nb">document</span><span class="p">.</span><span class="nx">body</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">   </span><span class="c1">// 没就绪就安静地等</span>
+<span class="w">  </span><span class="nx">started</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">// …</span>
+<span class="p">}</span>
+<span class="nx">run</span><span class="p">();</span><span class="w">                                     </span><span class="c1">// 先试一次</span>
+<span class="nb">window</span><span class="p">.</span><span class="nx">addEventListener</span><span class="p">(</span><span class="s1">&#39;load&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">run</span><span class="p">);</span><span class="w">      </span><span class="c1">// 再等一次 load</span>
+<span class="nx">setInterval</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">started</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w"> </span><span class="nx">run</span><span class="p">();</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="mf">300</span><span class="p">);</span><span class="w">   </span><span class="c1">// 都不来就轮询</span>
+</code></pre></div>
+
+<h3 id="28">2.8 必须自己负责「换页」</h3>
+<p>很多站点是 SPA 或 Turbo 局部换页：地址变了，页面没重新加载，<strong>壳不会再注入一次</strong>。所以要同时挂三类钩子：</p>
+<table>
+<thead>
+<tr>
+<th>钩子</th>
+<th>应对什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MutationObserver</code>（<code>childList</code> + <code>subtree</code> + <code>characterData</code>）</td>
+<td>新插入的节点、原地改写的文本（React 水合、Vue 更新）</td>
+</tr>
+<tr>
+<td><code>turbo:load</code> / <code>turbo:render</code> / <code>pjax:end</code> / <code>page:load</code></td>
+<td>Turbo、pjax 局部换页</td>
+</tr>
+<tr>
+<td><code>popstate</code> / <code>hashchange</code></td>
+<td>前进后退、锚点跳转、前端路由</td>
+</tr>
+<tr>
+<td><code>scroll</code>（节流 300～500ms）</td>
+<td>下拉才加载的长列表</td>
+</tr>
+</tbody>
+</table>
+<p><strong>实战教训</strong>：只监听 <code>childList</code> 的插件，在 GitHub 仓库页会出现「顶部导航已经翻好、页签还是英文」——因为 React 是把同一个文本节点的 <code>nodeValue</code> 换掉，不产生新增节点。加上 <code>characterData: true</code> 并把 <code>m.target</code> 入队才补全。</p>
+<hr />
+<h2 id="_3">三、写法规范（强烈建议）</h2>
+<h3 id="31-iifeuse-strict">3.1 结构：一个 IIFE，一个守卫，<code>'use strict'</code></h3>
+<div class="codehilite"><pre><span></span><code><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="s1">&#39;use strict&#39;</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">window</span><span class="p">.</span><span class="nx">__yourPlugin</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">   </span><span class="c1">// 守卫：防重复注入</span>
+<span class="w">  </span><span class="nb">window</span><span class="p">.</span><span class="nx">__yourPlugin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">// …你的全部逻辑…</span>
+<span class="p">})();</span>
+</code></pre></div>
+
+<p>守卫变量请用<strong>足够独特的名字</strong>（<code>__插件名</code>、<code>__名字_zh</code>），别用 <code>__loaded</code>、<code>__init</code> 这种烂大街的——和页面脚本撞了，你的插件会一声不响地不执行。</p>
+<p>反过来，也<strong>别覆写页面的全局函数</strong>（<code>fetch</code>、<code>alert</code>、<code>history.pushState</code>…），除非你确认自己做了完整的透传，否则一崩就是整页崩。</p>
+<h3 id="32">3.2 把「翻译/改写」写成三层：词表 → 兜底 → 规则</h3>
+<p>以汉化类插件为例，这是验证过最稳的分层：</p>
+<table>
+<thead>
+<tr>
+<th>层</th>
+<th>用途</th>
+<th>注意</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MAP</code>（精确表）</td>
+<td>固定文案，整段相等才替换</td>
+<td>19 类、1897 条的 GitHub 词表就是这一层</td>
+</tr>
+<tr>
+<td><code>LOWER</code>（小写兜底）</td>
+<td>吃 <code>SIGN IN</code> / <code>Sign in</code> 之类大小写变体</td>
+<td>同一个小写键映射到两个译法时，判定为歧义并丢弃（置 <code>null</code>）</td>
+</tr>
+<tr>
+<td><code>RULES</code>（正则数组）</td>
+<td>含数字/变量的句式：<code>Page 4</code>、<code>12 stars</code>、<code>Sort by Updated descending</code></td>
+<td>必须 <code>^…$</code> 全串锚定，否则会命中半句；替换函数里再查一次表，避免出现「按Newest降序」</td>
+</tr>
+</tbody>
+</table>
+<p>还要处理「尾巴」：<code>Settings (3)</code>、<code>Notifications:</code>、<code>Issues · 12</code> —— 用 <code>^(.+?)(尾巴)$</code> 拆成「主串 + 尾巴」，主串查表成功再把尾巴接回去。</p>
+<h3 id="33">3.3 别碰正文：白名单比黑名单可靠</h3>
+<p>改写类插件最容易犯的错，是把用户的正文、代码、评论一起改了。三条防线一起上：</p>
+<div class="codehilite"><pre><span></span><code><span class="kd">var</span><span class="w"> </span><span class="nx">SKIP_TAGS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">SCRIPT</span><span class="o">:</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">STYLE</span><span class="o">:</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">CODE</span><span class="o">:</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">PRE</span><span class="o">:</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">KBD</span><span class="o">:</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">SAMP</span><span class="o">:</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">VAR</span><span class="o">:</span><span class="mf">1</span><span class="p">,</span>
+<span class="w">                  </span><span class="nx">TEXTAREA</span><span class="o">:</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">INPUT</span><span class="o">:</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">SVG</span><span class="o">:</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">NOSCRIPT</span><span class="o">:</span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">TEMPLATE</span><span class="o">:</span><span class="mf">1</span><span class="w"> </span><span class="p">};</span>
+<span class="kd">var</span><span class="w"> </span><span class="nx">SKIP_SELECTOR</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;pre,code,kbd,samp,var,textarea,article,.markdown-body,&#39;</span><span class="w"> </span><span class="o">+</span>
+<span class="w">                    </span><span class="s1">&#39;.blob-code,.highlight,[contenteditable=&quot;true&quot;],[data-no-translate]&#39;</span><span class="p">;</span>
+</code></pre></div>
+
+<ol>
+<li>文本节点长度限制：<code>&lt; 2</code> 或 <code>&gt; 200</code> 字符直接跳过（正文段落一定超）；</li>
+<li><code>TreeWalker</code> 的 <code>acceptNode</code> 里 <code>FILTER_REJECT</code> 掉禁区；</li>
+<li><strong>整段完全相等才替换</strong>，不做子串替换——README 里出现一个 <code>Pull requests</code> 不会被顺手翻掉。</li>
+</ol>
+<p>这三条合起来的效果是：代码块、diff、评论正文、输入框里一个中文字都不会出现。</p>
+<h3 id="34">3.4 保空白、保结构</h3>
+<div class="codehilite"><pre><span></span><code><span class="kd">var</span><span class="w"> </span><span class="nx">lead</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">raw</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="sr">/^\s*/</span><span class="p">)[</span><span class="mf">0</span><span class="p">];</span>
+<span class="kd">var</span><span class="w"> </span><span class="nx">tail</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">raw</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="sr">/\s*$/</span><span class="p">)[</span><span class="mf">0</span><span class="p">];</span>
+<span class="nx">t</span><span class="p">.</span><span class="nx">nodeValue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lead</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">zh</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">tail</span><span class="p">;</span><span class="w">     </span><span class="c1">// 只换内容，别动首尾空白</span>
+</code></pre></div>
+
+<p>首尾空白丢了，行内元素之间的间距会塌，<code>Sign in</code> 和后面的词会粘在一起。同理：<strong>不要用 <code>innerHTML</code> 改文案</strong>，会把页面的图标、事件监听一起冲掉。</p>
+<h3 id="35">3.5 节流与上限：别把主线程占死</h3>
+<div class="codehilite"><pre><span></span><code><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">queue</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="o">!</span><span class="nx">timer</span><span class="p">)</span><span class="w"> </span><span class="nx">timer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">setTimeout</span><span class="p">(</span><span class="nx">flush</span><span class="p">,</span><span class="w"> </span><span class="mf">240</span><span class="p">);</span><span class="w">   </span><span class="c1">// 合并同一帧的变动</span>
+<span class="c1">// TreeWalker 循环里再加一道 guard，超过 8000 个节点就收工</span>
+</code></pre></div>
+
+<p>一次 <code>flush</code> 最多处理 8000 个文本节点，单次 240 ms 合并窗口。滚动事件用 400 ms 节流。手机上主线程一卡，用户体感就是「网页卡死了」，比插件没生效还糟。</p>
+<h3 id="36-css-important">3.6 样式注入优先用 CSS 变量与 <code>!important</code> 最小化</h3>
+<div class="codehilite"><pre><span></span><code><span class="kd">var</span><span class="w"> </span><span class="nx">css</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">document</span><span class="p">.</span><span class="nx">createElement</span><span class="p">(</span><span class="s1">&#39;style&#39;</span><span class="p">);</span>
+<span class="nx">css</span><span class="p">.</span><span class="nx">textContent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">&#39;.my-badge{color:#e91e63 !important}&#39;</span><span class="p">;</span>
+<span class="nb">document</span><span class="p">.</span><span class="nx">head</span><span class="p">.</span><span class="nx">appendChild</span><span class="p">(</span><span class="nx">css</span><span class="p">);</span>
+</code></pre></div>
+
+<p>改主题色优先改页面已有的 CSS 变量（<code>documentElement.style.setProperty</code>），比逐条覆盖选择器稳。</p>
+<hr />
+<h2 id="_4">四、完整示例</h2>
+<p>下面这份文件可以直接装进浏览器，也可以当作你自己的模板。它用<strong>真实 jsdom 环境验证过</strong>：普通文案、大写变体、属性提示、带数字句式、SPA 原地改文本、动态新增节点全部正确，代码块与正文一个字符都没动。</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// ==UserScript==</span>
+<span class="c1">// @name         示例：页面中文化</span>
+<span class="c1">// @name:zh-CN   示例：页面中文化</span>
+<span class="c1">// @namespace    example.plugin.zh</span>
+<span class="c1">// @version      1.0.0</span>
+<span class="c1">// @description  把示例站点的固定英文换成中文</span>
+<span class="c1">// @author       your-name</span>
+<span class="c1">// @match        https://example.com/*</span>
+<span class="c1">// @match        https://*.example.com/*</span>
+<span class="c1">// @exclude      https://example.com/admin/*</span>
+<span class="c1">// @run-at       document-idle</span>
+<span class="c1">// ==/UserScript==</span>
+
+<span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="s1">&#39;use strict&#39;</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">// 守卫：同一份插件在同一个页面只跑一次（SPA 里经常被注入两次）</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nb">window</span><span class="p">.</span><span class="nx">__exampleZh</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">  </span><span class="nb">window</span><span class="p">.</span><span class="nx">__exampleZh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">// ---------- 1. 词表：英文 → 中文，只放「固定文案」 ----------</span>
+<span class="w">  </span><span class="kd">var</span><span class="w"> </span><span class="nx">MAP</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="s1">&#39;Sign in&#39;</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;登录&#39;</span><span class="p">,</span>
+<span class="w">    </span><span class="s1">&#39;Sign up&#39;</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;注册&#39;</span><span class="p">,</span>
+<span class="w">    </span><span class="s1">&#39;Settings&#39;</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;设置&#39;</span><span class="p">,</span>
+<span class="w">    </span><span class="s1">&#39;Search&#39;</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;搜索&#39;</span><span class="p">,</span>
+<span class="w">    </span><span class="s1">&#39;Cancel&#39;</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;取消&#39;</span><span class="p">,</span>
+<span class="w">    </span><span class="s1">&#39;Save changes&#39;</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;保存修改&#39;</span><span class="p">,</span>
+<span class="w">    </span><span class="s1">&#39;Updated&#39;</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;最近更新&#39;</span><span class="p">,</span>
+<span class="w">    </span><span class="s1">&#39;Best match&#39;</span><span class="o">:</span><span class="w"> </span><span class="s1">&#39;最佳匹配&#39;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">// 小写兜底：能吃掉 GitHub 那种 CSS 首字母大写（SIGN IN / Sign in）</span>
+<span class="w">  </span><span class="kd">var</span><span class="w"> </span><span class="nx">LOWER</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">  </span><span class="nb">Object</span><span class="p">.</span><span class="nx">keys</span><span class="p">(</span><span class="nx">MAP</span><span class="p">).</span><span class="nx">forEach</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">k</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nx">lk</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">k</span><span class="p">.</span><span class="nx">toLowerCase</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">LOWER</span><span class="p">[</span><span class="nx">lk</span><span class="p">]</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="kc">undefined</span><span class="p">)</span><span class="w"> </span><span class="nx">LOWER</span><span class="p">[</span><span class="nx">lk</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">MAP</span><span class="p">[</span><span class="nx">k</span><span class="p">];</span>
+<span class="w">    </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">LOWER</span><span class="p">[</span><span class="nx">lk</span><span class="p">]</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nx">MAP</span><span class="p">[</span><span class="nx">k</span><span class="p">])</span><span class="w"> </span><span class="nx">LOWER</span><span class="p">[</span><span class="nx">lk</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span><span class="w">   </span><span class="c1">// 同一小写对应两个译法，弃用</span>
+<span class="w">  </span><span class="p">});</span>
+
+<span class="w">  </span><span class="c1">// ---------- 2. 禁区：正文、代码、输入框一律不碰 ----------</span>
+<span class="w">  </span><span class="kd">var</span><span class="w"> </span><span class="nx">SKIP_TAGS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">SCRIPT</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">STYLE</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">CODE</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">PRE</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">KBD</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">SAMP</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">VAR</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span>
+<span class="w">    </span><span class="nx">TEXTAREA</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">INPUT</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">SVG</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">NOSCRIPT</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span><span class="w"> </span><span class="nx">TEMPLATE</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span>
+<span class="w">  </span><span class="p">};</span>
+<span class="w">  </span><span class="kd">var</span><span class="w"> </span><span class="nx">SKIP_SELECTOR</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="s1">&#39;pre&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;code&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;kbd&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;samp&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;var&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;textarea&#39;</span><span class="p">,</span>
+<span class="w">    </span><span class="s1">&#39;article&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;.markdown-body&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;.blob-code&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;.highlight&#39;</span><span class="p">,</span>
+<span class="w">    </span><span class="s1">&#39;[contenteditable=&quot;true&quot;]&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;[data-no-translate]&#39;</span>
+<span class="w">  </span><span class="p">].</span><span class="nx">join</span><span class="p">(</span><span class="s1">&#39;,&#39;</span><span class="p">);</span>
+
+<span class="w">  </span><span class="kd">function</span><span class="w"> </span><span class="nx">skipNode</span><span class="p">(</span><span class="nx">node</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nx">el</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">node</span><span class="p">.</span><span class="nx">nodeType</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">3</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">node</span><span class="p">.</span><span class="nx">parentElement</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">node</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">el</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">SKIP_TAGS</span><span class="p">[</span><span class="nx">el</span><span class="p">.</span><span class="nx">tagName</span><span class="p">])</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="o">!!</span><span class="p">(</span><span class="nx">el</span><span class="p">.</span><span class="nx">closest</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">el</span><span class="p">.</span><span class="nx">closest</span><span class="p">(</span><span class="nx">SKIP_SELECTOR</span><span class="p">));</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">// ---------- 3. 规则：带数字/变量的一句话，用正则（必须带 ^ $，别只匹配半句） ----------</span>
+<span class="w">  </span><span class="kd">var</span><span class="w"> </span><span class="nx">RULES</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">[</span><span class="sr">/^Page\s+(\d+)$/i</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;第 $1 页&#39;</span><span class="p">],</span>
+<span class="w">    </span><span class="p">[</span><span class="sr">/^(\d[\d,]*)\s+results?$/i</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;$1 条结果&#39;</span><span class="p">],</span>
+<span class="w">    </span><span class="p">[</span><span class="sr">/^Sort by (.+) descending$/i</span><span class="p">,</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">m</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="kd">var</span><span class="w"> </span><span class="nx">k</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="sr">/^Sort by (.+) descending$/i</span><span class="p">.</span><span class="nx">exec</span><span class="p">(</span><span class="nx">m</span><span class="p">)[</span><span class="mf">1</span><span class="p">];</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="s1">&#39;按&#39;</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="nx">MAP</span><span class="p">[</span><span class="nx">k</span><span class="p">]</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">LOWER</span><span class="p">[</span><span class="nx">k</span><span class="p">.</span><span class="nx">toLowerCase</span><span class="p">()]</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">k</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s1">&#39;降序&#39;</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}]</span>
+<span class="w">  </span><span class="p">];</span>
+
+<span class="w">  </span><span class="kd">function</span><span class="w"> </span><span class="nx">lookup</span><span class="p">(</span><span class="nx">s</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">MAP</span><span class="p">[</span><span class="nx">s</span><span class="p">])</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nx">MAP</span><span class="p">[</span><span class="nx">s</span><span class="p">];</span>
+<span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nx">low</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">LOWER</span><span class="p">[</span><span class="nx">s</span><span class="p">.</span><span class="nx">toLowerCase</span><span class="p">()];</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">low</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nx">low</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// &quot;Settings (3)&quot; / &quot;Settings:&quot; 这类尾巴带计数或冒号的，拆开再查</span>
+<span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nx">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="sr">/^(.+?)(\s*[(（]?\s*\d+\+?[)）]?)$/</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">m</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="p">(</span><span class="nx">MAP</span><span class="p">[</span><span class="nx">m</span><span class="p">[</span><span class="mf">1</span><span class="p">]]</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">LOWER</span><span class="p">[</span><span class="nx">m</span><span class="p">[</span><span class="mf">1</span><span class="p">].</span><span class="nx">toLowerCase</span><span class="p">()]))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="p">(</span><span class="nx">MAP</span><span class="p">[</span><span class="nx">m</span><span class="p">[</span><span class="mf">1</span><span class="p">]]</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">LOWER</span><span class="p">[</span><span class="nx">m</span><span class="p">[</span><span class="mf">1</span><span class="p">].</span><span class="nx">toLowerCase</span><span class="p">()])</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">m</span><span class="p">[</span><span class="mf">2</span><span class="p">];</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">var</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">RULES</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">RULES</span><span class="p">[</span><span class="nx">i</span><span class="p">][</span><span class="mf">0</span><span class="p">].</span><span class="nx">test</span><span class="p">(</span><span class="nx">s</span><span class="p">))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">var</span><span class="w"> </span><span class="nx">rep</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">RULES</span><span class="p">[</span><span class="nx">i</span><span class="p">][</span><span class="mf">1</span><span class="p">];</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="ow">typeof</span><span class="w"> </span><span class="nx">rep</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">&#39;function&#39;</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="nx">RULES</span><span class="p">[</span><span class="nx">i</span><span class="p">][</span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="nx">rep</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">replace</span><span class="p">(</span><span class="nx">RULES</span><span class="p">[</span><span class="nx">i</span><span class="p">][</span><span class="mf">0</span><span class="p">],</span><span class="w"> </span><span class="nx">rep</span><span class="p">);</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">// ---------- 4. 改写：只改文本节点，保留原有首尾空白 ----------</span>
+<span class="w">  </span><span class="kd">function</span><span class="w"> </span><span class="nx">translateText</span><span class="p">(</span><span class="nx">t</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nx">raw</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">t</span><span class="p">.</span><span class="nx">nodeValue</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">raw</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">raw</span><span class="p">.</span><span class="nx">trim</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">s</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">2</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">200</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">      </span><span class="c1">// 太长多半是正文，跳过</span>
+<span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nx">zh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lookup</span><span class="p">(</span><span class="nx">s</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">zh</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">zh</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">s</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w">                     </span><span class="c1">// 译不出 / 译了也一样：不动</span>
+<span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nx">lead</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">raw</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="sr">/^\s*/</span><span class="p">)[</span><span class="mf">0</span><span class="p">];</span>
+<span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nx">tail</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">raw</span><span class="p">.</span><span class="nx">match</span><span class="p">(</span><span class="sr">/\s*$/</span><span class="p">)[</span><span class="mf">0</span><span class="p">];</span>
+<span class="w">    </span><span class="nx">t</span><span class="p">.</span><span class="nx">nodeValue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lead</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">zh</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">tail</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="kd">function</span><span class="w"> </span><span class="nx">translate</span><span class="p">(</span><span class="nx">root</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">root</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">root</span><span class="p">.</span><span class="nx">nodeType</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">skipNode</span><span class="p">(</span><span class="nx">root</span><span class="p">))</span><span class="w"> </span><span class="nx">translateText</span><span class="p">(</span><span class="nx">root</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">root</span><span class="p">.</span><span class="nx">nodeType</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">root</span><span class="p">.</span><span class="nx">nodeType</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="mf">9</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="kd">var</span><span class="w"> </span><span class="nx">walker</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">document</span><span class="p">.</span><span class="nx">createTreeWalker</span><span class="p">(</span><span class="nx">root</span><span class="p">,</span><span class="w"> </span><span class="nx">NodeFilter</span><span class="p">.</span><span class="nx">SHOW_TEXT</span><span class="p">,</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">acceptNode</span><span class="o">:</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">n</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="k">return</span><span class="w"> </span><span class="nx">skipNode</span><span class="p">(</span><span class="nx">n</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nx">NodeFilter</span><span class="p">.</span><span class="nx">FILTER_REJECT</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nx">NodeFilter</span><span class="p">.</span><span class="nx">FILTER_ACCEPT</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">});</span>
+<span class="w">      </span><span class="kd">var</span><span class="w"> </span><span class="nx">n</span><span class="p">,</span><span class="w"> </span><span class="nx">guard</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span>
+<span class="w">      </span><span class="k">while</span><span class="w"> </span><span class="p">((</span><span class="nx">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">walker</span><span class="p">.</span><span class="nx">nextNode</span><span class="p">()))</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nx">translateText</span><span class="p">(</span><span class="nx">n</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">++</span><span class="nx">guard</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">8000</span><span class="p">)</span><span class="w"> </span><span class="k">break</span><span class="p">;</span><span class="w">                   </span><span class="c1">// 超大页面兜底，别把主线程占死</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">e</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
+<span class="w">    </span><span class="c1">// 提示语藏在属性里：title / placeholder / aria-label</span>
+<span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nx">attrs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">attrs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">root</span><span class="p">.</span><span class="nx">querySelectorAll</span><span class="p">(</span><span class="s1">&#39;[title],[placeholder],[aria-label]&#39;</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">var</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">attrs</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="kd">var</span><span class="w"> </span><span class="nx">el</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">attrs</span><span class="p">[</span><span class="nx">i</span><span class="p">];</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">el</span><span class="p">.</span><span class="nx">closest</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">el</span><span class="p">.</span><span class="nx">closest</span><span class="p">(</span><span class="nx">SKIP_SELECTOR</span><span class="p">))</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">      </span><span class="p">[</span><span class="s1">&#39;title&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;placeholder&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;aria-label&#39;</span><span class="p">].</span><span class="nx">forEach</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">a</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">var</span><span class="w"> </span><span class="nx">v</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">el</span><span class="p">.</span><span class="nx">getAttribute</span><span class="p">(</span><span class="nx">a</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">v</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">var</span><span class="w"> </span><span class="nx">s</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">v</span><span class="p">.</span><span class="nx">trim</span><span class="p">();</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">s</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">s</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">200</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">        </span><span class="kd">var</span><span class="w"> </span><span class="nx">zh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lookup</span><span class="p">(</span><span class="nx">s</span><span class="p">);</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">zh</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">zh</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="nx">s</span><span class="p">)</span><span class="w"> </span><span class="nx">el</span><span class="p">.</span><span class="nx">setAttribute</span><span class="p">(</span><span class="nx">a</span><span class="p">,</span><span class="w"> </span><span class="nx">zh</span><span class="p">);</span>
+<span class="w">      </span><span class="p">});</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="kd">function</span><span class="w"> </span><span class="nx">translateTitle</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">try</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nb">document</span><span class="p">.</span><span class="nx">title</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">      </span><span class="kd">var</span><span class="w"> </span><span class="nx">zh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">lookup</span><span class="p">(</span><span class="nb">document</span><span class="p">.</span><span class="nx">title</span><span class="p">.</span><span class="nx">trim</span><span class="p">());</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">zh</span><span class="p">)</span><span class="w"> </span><span class="nb">document</span><span class="p">.</span><span class="nx">title</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">zh</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">e</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">// ---------- 5. 跟进：页面是活的，必须挂 MutationObserver ----------</span>
+<span class="w">  </span><span class="kd">var</span><span class="w"> </span><span class="nx">timer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">  </span><span class="kd">var</span><span class="w"> </span><span class="nx">queue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+
+<span class="w">  </span><span class="kd">function</span><span class="w"> </span><span class="nx">flush</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">timer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nx">list</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">queue</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">queue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[];</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">var</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">list</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="k">try</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">translate</span><span class="p">(</span><span class="nx">list</span><span class="p">[</span><span class="nx">i</span><span class="p">]);</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">e</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="kd">function</span><span class="w"> </span><span class="nx">observe</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nb">document</span><span class="p">.</span><span class="nx">body</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="kd">var</span><span class="w"> </span><span class="nx">obs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="ow">new</span><span class="w"> </span><span class="nx">MutationObserver</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">muts</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">var</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">muts</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">i</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="kd">var</span><span class="w"> </span><span class="nx">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">muts</span><span class="p">[</span><span class="nx">i</span><span class="p">];</span>
+<span class="w">        </span><span class="c1">// React / Vue 常原地改文本，不会新增节点 —— 不监听 characterData 就漏</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">m</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">&#39;characterData&#39;</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">m</span><span class="p">.</span><span class="nx">target</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nx">m</span><span class="p">.</span><span class="nx">target</span><span class="p">.</span><span class="nx">nodeType</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="nx">queue</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">m</span><span class="p">.</span><span class="nx">target</span><span class="p">);</span>
+<span class="w">          </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">m</span><span class="p">.</span><span class="nx">type</span><span class="w"> </span><span class="o">!==</span><span class="w"> </span><span class="s1">&#39;childList&#39;</span><span class="p">)</span><span class="w"> </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">        </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kd">var</span><span class="w"> </span><span class="nx">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0</span><span class="p">;</span><span class="w"> </span><span class="nx">j</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="nx">m</span><span class="p">.</span><span class="nx">addedNodes</span><span class="p">.</span><span class="nx">length</span><span class="p">;</span><span class="w"> </span><span class="nx">j</span><span class="o">++</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="kd">var</span><span class="w"> </span><span class="nx">n</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">m</span><span class="p">.</span><span class="nx">addedNodes</span><span class="p">[</span><span class="nx">j</span><span class="p">];</span>
+<span class="w">          </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">n</span><span class="p">.</span><span class="nx">nodeType</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">1</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">n</span><span class="p">.</span><span class="nx">nodeType</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="mf">3</span><span class="p">)</span><span class="w"> </span><span class="nx">queue</span><span class="p">.</span><span class="nx">push</span><span class="p">(</span><span class="nx">n</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="nx">queue</span><span class="p">.</span><span class="nx">length</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="nx">timer</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">      </span><span class="nx">timer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">setTimeout</span><span class="p">(</span><span class="nx">flush</span><span class="p">,</span><span class="w"> </span><span class="mf">240</span><span class="p">);</span><span class="w">                </span><span class="c1">// 合并同一帧的多次变动</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">    </span><span class="nx">obs</span><span class="p">.</span><span class="nx">observe</span><span class="p">(</span><span class="nb">document</span><span class="p">.</span><span class="nx">body</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">childList</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">subtree</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nx">characterData</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="kd">var</span><span class="w"> </span><span class="nx">started</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span>
+<span class="w">  </span><span class="kd">function</span><span class="w"> </span><span class="nx">run</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">started</span><span class="w"> </span><span class="o">||</span><span class="w"> </span><span class="o">!</span><span class="nb">document</span><span class="p">.</span><span class="nx">body</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">started</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">translate</span><span class="p">(</span><span class="nb">document</span><span class="p">.</span><span class="nx">body</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">translateTitle</span><span class="p">();</span>
+<span class="w">    </span><span class="nx">observe</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="kd">function</span><span class="w"> </span><span class="nx">later</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nx">setTimeout</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">translate</span><span class="p">(</span><span class="nb">document</span><span class="p">.</span><span class="nx">body</span><span class="p">);</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="mf">60</span><span class="p">);</span>
+<span class="w">    </span><span class="nx">setTimeout</span><span class="p">(</span><span class="nx">translateTitle</span><span class="p">,</span><span class="w"> </span><span class="mf">400</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="nx">run</span><span class="p">();</span>
+<span class="w">  </span><span class="nb">document</span><span class="p">.</span><span class="nx">readyState</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="s1">&#39;loading&#39;</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">document</span><span class="p">.</span><span class="nx">addEventListener</span><span class="p">(</span><span class="s1">&#39;DOMContentLoaded&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">run</span><span class="p">);</span>
+<span class="w">  </span><span class="nb">window</span><span class="p">.</span><span class="nx">addEventListener</span><span class="p">(</span><span class="s1">&#39;load&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">run</span><span class="p">);</span>
+<span class="w">  </span><span class="kd">var</span><span class="w"> </span><span class="nx">boot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">setInterval</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">started</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">clearInterval</span><span class="p">(</span><span class="nx">boot</span><span class="p">);</span><span class="w"> </span><span class="k">return</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="nx">run</span><span class="p">();</span><span class="w">                                           </span><span class="c1">// 保险：谁都没触发时每 300ms 试一次</span>
+<span class="w">  </span><span class="p">},</span><span class="w"> </span><span class="mf">300</span><span class="p">);</span>
+
+<span class="w">  </span><span class="p">[</span><span class="s1">&#39;turbo:load&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;turbo:render&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;pjax:end&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;page:load&#39;</span><span class="p">,</span>
+<span class="w">   </span><span class="s1">&#39;vue:updated&#39;</span><span class="p">,</span><span class="w"> </span><span class="s1">&#39;react:rendered&#39;</span><span class="p">].</span><span class="nx">forEach</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">(</span><span class="nx">ev</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nb">document</span><span class="p">.</span><span class="nx">addEventListener</span><span class="p">(</span><span class="nx">ev</span><span class="p">,</span><span class="w"> </span><span class="nx">later</span><span class="p">);</span>
+<span class="w">  </span><span class="p">});</span>
+<span class="w">  </span><span class="nb">window</span><span class="p">.</span><span class="nx">addEventListener</span><span class="p">(</span><span class="s1">&#39;popstate&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">later</span><span class="p">);</span><span class="w">         </span><span class="c1">// 前进/后退</span>
+<span class="w">  </span><span class="nb">window</span><span class="p">.</span><span class="nx">addEventListener</span><span class="p">(</span><span class="s1">&#39;hashchange&#39;</span><span class="p">,</span><span class="w"> </span><span class="nx">later</span><span class="p">);</span><span class="w">      </span><span class="c1">// 锚点 / 前端路由换页</span>
+<span class="w">  </span><span class="nb">window</span><span class="p">.</span><span class="nx">addEventListener</span><span class="p">(</span><span class="s1">&#39;scroll&#39;</span><span class="p">,</span><span class="w"> </span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">timer</span><span class="p">)</span><span class="w"> </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="nx">timer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">setTimeout</span><span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">timer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">null</span><span class="p">;</span><span class="w"> </span><span class="nx">translate</span><span class="p">(</span><span class="nb">document</span><span class="p">.</span><span class="nx">body</span><span class="p">);</span><span class="w"> </span><span class="p">},</span><span class="w"> </span><span class="mf">400</span><span class="p">);</span>
+<span class="w">  </span><span class="p">},</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">passive</span><span class="o">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">});</span><span class="w">                             </span><span class="c1">// 长列表往下拉才加载的内容</span>
+<span class="p">})();</span>
+</code></pre></div>
+
+<hr />
+<h2 id="_5">五、调试与排错</h2>
+<h3 id="51">5.1 出错了看哪里</h3>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>含义</th>
+<th>下一步</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>底部蓝色胶囊「××× 已生效 · 点这里管理」</td>
+<td>注入成功</td>
+<td>点它可禁用 / 换一份 / 删除</td>
+</tr>
+<tr>
+<td>底部红字胶囊「插件运行出错 · 点这里查看」</td>
+<td><strong>顶层同步执行时抛了异常</strong></td>
+<td>点开看报错原文（形如「我的插件：xxx is not defined」）</td>
+</tr>
+<tr>
+<td>没有任何胶囊</td>
+<td>这个网址没有匹配的插件，或插件被禁用</td>
+<td>检查 <code>@match</code>、管理列表里的开关</td>
+</tr>
+<tr>
+<td>胶囊说自己生效了，但页面没变化</td>
+<td>逻辑跑通了，只是没命中你的选择器</td>
+<td>见下</td>
+</tr>
+<tr>
+<td>装的时候就失败</td>
+<td>三道兜底 + 语法预检拦住了</td>
+<td>按报错文案处理，见 §2.5</td>
+</tr>
+</tbody>
+</table>
+<h3 id="52">5.2 报错捕获的边界（很重要）</h3>
+<p>壳只包住<strong>顶层同步执行</strong>：</p>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 壳实际执行的是：</span>
+<span class="p">(</span><span class="kd">function</span><span class="w"> </span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">try</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="cm">/* 你的代码 */</span><span class="w"> </span><span class="p">;</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="s1">&#39;&#39;</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="nx">e</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">String</span><span class="p">(</span><span class="nx">e</span><span class="p">.</span><span class="nx">message</span><span class="p">);</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">})();</span>
+</code></pre></div>
+
+<p>所以——</p>
+<ul>
+<li>顶层 <code>throw</code>、调用不存在的函数、<code>null.xxx</code>：<strong>会在胶囊上报出来</strong>。</li>
+<li><code>setTimeout</code> / 事件回调 / <code>MutationObserver</code> 回调<strong>内部</strong>抛的错：壳看不到，只会静默失败。</li>
+</ul>
+<p>结论：<strong>异步回调里自己包 <code>try/catch</code></strong>，需要排查时打 <code>console.error('[myplugin]', e)</code>。</p>
+<h3 id="53">5.3 自己加「调试开关」</h3>
+<div class="codehilite"><pre><span></span><code><span class="kd">var</span><span class="w"> </span><span class="nx">DEBUG</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">false</span><span class="p">;</span><span class="w">   </span><span class="c1">// 提交给用户时改 false</span>
+<span class="kd">function</span><span class="w"> </span><span class="nx">log</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="nx">DEBUG</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">window</span><span class="p">.</span><span class="nx">console</span><span class="p">)</span><span class="w"> </span><span class="nx">console</span><span class="p">.</span><span class="nx">log</span><span class="p">.</span><span class="nx">apply</span><span class="p">(</span><span class="nx">console</span><span class="p">,</span><span class="w"> </span><span class="p">[</span><span class="s1">&#39;[myplugin]&#39;</span><span class="p">].</span><span class="nx">concat</span><span class="p">([].</span><span class="nx">slice</span><span class="p">.</span><span class="nx">call</span><span class="p">(</span><span class="nx">arguments</span><span class="p">)));</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+
+<p>浏览器的控制台日志不会传到壳的胶囊上，用户看不到；想让用户看见，就写到你自己注入的一个小浮层里。</p>
+<hr />
+<h2 id="_6">六、壳的既有行为（会和插件互相影响的部分）</h2>
+<h3 id="61">6.1 视频接管</h3>
+<p>页面上任何 <code>&lt;video&gt;</code> 一旦开播（<code>playing</code> 事件 + 拿到非 <code>blob:</code> 地址），壳会自动弹出一个<strong>可全屏、可关闭的浮层播放器</strong>。插件不需要也不应该自己做全屏按钮——但如果你的插件故意替换了 <code>video</code> 元素，记得保留 <code>playing</code> 事件，否则壳接管不到。</p>
+<h3 id="62-alert-confirm-prompt">6.2 <code>alert</code> / <code>confirm</code> / <code>prompt</code> 可能被拦</h3>
+<p>壳有「网页控制」：「跳转拦截」开启时，网页的 JS 弹窗会先进队列，等用户点底部胶囊才决定放行还是丢弃，<code>confirm()</code> 的返回值此时是「取消」。</p>
+<p><strong>插件里不要用 <code>alert</code> 做交互或调试</strong>，也不要用 <code>confirm</code> 的返回值决定关键流程——用户可能永远看不到那个框。要提示用户，就自己画一个 DOM 浮层。</p>
+<h3 id="63-windowvieshell">6.3 唯一的原生桥：<code>window.vieShell</code></h3>
+<div class="codehilite"><pre><span></span><code><span class="c1">// 页面里有视频在播时，壳通过它接管播放；插件一般无需直接调用</span>
+<span class="nb">window</span><span class="p">.</span><span class="nx">vieShell</span><span class="p">.</span><span class="nx">onVideoPlay</span><span class="p">(</span><span class="nx">url</span><span class="p">);</span><span class="w">   </span><span class="c1">// 参数：可直链播放的地址，blob: 地址无效</span>
+</code></pre></div>
+
+<p>这是壳暴露给网页的唯一原生接口，没有文件读写、没有剪贴板原生通道、没有 App 内跳转。除它之外的 <code>window.vieShell.xxx</code> 都不存在。</p>
+<h3 id="64">6.4 跳转与文件下载</h3>
+<p>插件里改 <code>location.href</code> 或点链接，跟用户自己点一样，会走壳的导航决策：
+下载类后缀（<code>.apk</code> / <code>.zip</code> / <code>.pdf</code> …）会先弹确认框；<code>mqq://</code>、<code>weixin://</code>、<code>alipays://</code>、<code>tel:</code>、<code>mailto:</code> 会交给系统选择 App；<code>javascript:</code> / <code>about:</code> / <code>data:</code> / <code>blob:</code> 直接放行。</p>
+<p>所以插件<strong>不要自建下载按钮去 <code>location.href</code> 一个文件地址</strong>——会多出一层确认框，用户体验怪。需要导出文件时，用 <code>Blob</code> + <code>URL.createObjectURL</code> + <code>a[download]</code>。</p>
+<h3 id="65">6.5 作用范围</h3>
+<p>只作用于<strong>主文档</strong>，且<strong>内置首页（壳自己的页面）不注入</strong>。iframe、Shadow DOM 内部、<code>srcdoc</code> 文档都不会执行插件。</p>
+<h3 id="66">6.6 隐私模式</h3>
+<p>用户开了隐私模式后，<code>localStorage</code> / <code>sessionStorage</code> / Cookie 会在开启那一刻被整体清空，缓存模式改为 <code>LOAD_NO_CACHE</code>。插件如果把重要状态存在 <code>localStorage</code>，必须能容忍「读不到」——首次运行就走默认值，别抛异常。</p>
+<hr />
+<h2 id="_7">七、发布清单（提交前自查）</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>检查项</th>
+<th>不合格的后果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>==UserScript==</code> 头部完整，<code>@name</code> 与 <code>@match</code> 都在</td>
+<td>装不上，或只能靠用户手填域名</td>
+</tr>
+<tr>
+<td>2</td>
+<td>UTF-8 无 BOM，<code>.js</code> 结尾，&lt; 2 MB</td>
+<td>乱码 / 拒收</td>
+</tr>
+<tr>
+<td>3</td>
+<td>单个自包含文件，无 <code>@require</code> / <code>GM_*</code></td>
+<td>依赖加载不到，静默失败</td>
+</tr>
+<tr>
+<td>4</td>
+<td>IIFE + <code>'use strict'</code> + 唯一守卫变量</td>
+<td>重复注入、污染全局</td>
+</tr>
+<tr>
+<td>5</td>
+<td>顶层 <code>try/catch</code> 或至少不在顶层做危险操作</td>
+<td>红字胶囊报错</td>
+</tr>
+<tr>
+<td>6</td>
+<td>异步回调自己包 <code>try/catch</code></td>
+<td>静默失败，无从排查</td>
+</tr>
+<tr>
+<td>7</td>
+<td>挂了 <code>MutationObserver</code>（含 <code>characterData</code>）与 SPA 事件</td>
+<td>换页后失效，用户以为坏了</td>
+</tr>
+<tr>
+<td>8</td>
+<td>文本长度上限 + 禁区选择器 + 整段相等才替换</td>
+<td>改坏正文与代码，属于「事故级」缺陷</td>
+</tr>
+<tr>
+<td>9</td>
+<td>大量节点处理有节流与上限</td>
+<td>页面卡顿</td>
+</tr>
+<tr>
+<td>10</td>
+<td>不用 <code>alert</code> 做交互，不用 <code>document.write</code></td>
+<td>被壳拦掉 / 整页被清空</td>
+</tr>
+<tr>
+<td>11</td>
+<td><code>@namespace</code> + <code>@name</code> 稳定，<code>@version</code> 递增</td>
+<td>升级变成「装了两份」</td>
+</tr>
+<tr>
+<td>12</td>
+<td>在手机上（小屏 + 触屏）真实跑过一遍</td>
+<td>选择器在响应式布局下命中不同分支</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="_8">八、常见问题</h2>
+<p><strong>Q：为什么我的插件在电脑上油猴里好好的，装到这里没反应？</strong>
+A：先看三处：① 用了 <code>GM_*</code> 或 <code>@require</code>（这里没有）；② 依赖 <code>@run-at document-start</code>；③ 只监听了一次 DOM 没挂 <code>MutationObserver</code>。三者占九成。</p>
+<p><strong>Q：能读用户的登录状态、代发请求吗？</strong>
+A：能读到页面上的登录态（同源 <code>fetch</code> 会带 Cookie），但<strong>不要这么做</strong>。插件在用户机器上执行，任何「代发请求、上传内容、改动账号设置」的行为都会被视作恶意。壳的首次提示也明确告诉用户「插件只改页面显示，不会动你的账号和密码」——请守住这句话。</p>
+<p><strong>Q：怎么让用户在插件里改设置？</strong>
+A：插件没有原生设置界面。要么在页面里注入一个小齿轮浮层，设置存 <code>localStorage</code>；要么约定「双击标题栏切换」这类手势。管理界面（启用/禁用/替换/删除）由壳提供，你只需要把 <code>@name</code> 起好。</p>
+<p><strong>Q：插件能更新自己吗？</strong>
+A：不能。有新版就发新文件，用户重装（<code>@namespace</code> + <code>@name</code> 不变即原地升级）。</p>
+<p><strong>Q：多个插件同时匹配一个网站会怎样？</strong>
+A：都会注入，按安装顺序依次执行。胶囊显示「N 个插件已生效」。互相之间可能打架（尤其两个都改 <code>document.title</code>），发布时请在自己的说明里写清「与某某插件功能重叠」。</p></body></html>

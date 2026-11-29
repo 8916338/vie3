@@ -1,0 +1,36 @@
+# 构建产物
+build/
+.testlibs/
+.assets-build/
+.resolved-config.json
+
+# Gradle / IDE
+.gradle/
+local.properties
+*.iml
+.idea/
+.DS_Store
+
+# 临时图标
+icon-test.png
+
+# CI 产物
+dist/
+
+# Python
+__pycache__/
+*.pyc
+
+# 签名校验副产物
+*.idsig
+
+# 签名私钥与口令（绝不入库；本地放入即可，构建自动识别）
+keystore/*.jks
+keystore/*.keystore
+keystore/keystore.properties
+
+# 构建期由 tools/apply_config.py 生成的配置类
+src/main/java/com/shanqiu/app/Config.java
+
+# 注：tools/update/（update.json + app-config.next.json）是构建产出的发布文件，
+# 故意不忽略 —— 让它们在 IDE / git status 里直接可见，不会被当成"没生成"。

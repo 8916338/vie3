@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 手电筒·点亮：实心灯头 + 光线 -->
+    <path
+        android:pathData="M9,2 L15,2 L15,6 L13.5,9 L13.5,20 A1,1 0 0 1 12.5,21 L11.5,21 A1,1 0 0 1 10.5,20 L10.5,9 L9,6 Z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M4,12 L6.2,12 M17.8,12 L20,12 M5,7.5 L6.8,8.8 M19,7.5 L17.2,8.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round" />
+</vector>

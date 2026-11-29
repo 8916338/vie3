@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#E64A19</color>
+    <color name="brand_deep">#D63A12</color>
+    <color name="bg">#F4F5F7</color>
+    <color name="bar">#F4F5F7</color>
+    <color name="icon_bg">#E64A19</color>
+    <color name="sheet_bg">#FFFFFF</color>
+    <color name="sheet_title">#0A1A2B</color>
+    <color name="sheet_text">#3B4655</color>
+    <color name="sheet_sub">#8B96A5</color>
+    <color name="sheet_line">#F0F2F5</color>
+    <color name="sheet_cancel">#F6F7F9</color>
+    <color name="sheet_cancel_text">#6B7280</color>
+</resources>

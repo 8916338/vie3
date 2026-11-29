@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 实心弯箭头（微信转发造型）：曲线尾巴从左下扫上来，实心三角箭头朝右。
+     造型取自 Material reply 图标水平镜像，填充路径，跟随主题 tint。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="17dp"
+    android:height="17dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF8B96A5"
+        android:pathData="M14,9V5l7,7 -7,7v-4.1c-5,0 -8.5,1.6 -11,5.1 1,-5 4,-10 11,-11z" />
+</vector>

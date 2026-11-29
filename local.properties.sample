@@ -1,0 +1,2 @@
+# 复制成 local.properties 并改成你自己的 SDK 路径
+# sdk.dir=/home/you/Android/Sdk

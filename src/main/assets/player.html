@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  html,body { width:100%; height:100%; background:#000; overflow:hidden; font-family:Roboto,"PingFang SC","Microsoft YaHei",sans-serif; }
+  #v { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; }
+
+  /* ---------- 控件层：白色图形、无背景 ---------- */
+  #ctl { position:absolute; inset:0; transition:opacity .22s; }
+  #ctl.off { opacity:0; pointer-events:none; }
+  .ico { width:22px; height:22px; display:block; }
+  .ico path, .ico rect, .ico circle, .ico polygon { stroke:#fff; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .ico.fill { fill:#fff; stroke:none; }
+  .ico.fill path, .ico.fill rect, .ico.fill polygon { fill:#fff; stroke:none; }
+
+  /* 中央大圆：白色 85% 半透明 + 黑色图标（参考图3/4/5） */
+  #big { position:absolute; left:50%; top:50%; width:84px; height:84px; margin:-42px 0 0 -42px;
+         border-radius:50%; background:rgba(255,255,255,.85); border:none; display:none;
+         align-items:center; justify-content:center; }
+  #big svg { width:34px; height:34px; }
+  #big svg path, #big svg rect { stroke:#111; fill:#111; stroke-width:0; }
+
+  /* 中央两侧：上一集 / 下一集（深色半透明圆底 + 白图标，参考 1.20 截图） */
+  .step { position:absolute; top:50%; width:46px; height:46px; margin-top:-23px;
+          border-radius:50%; background:rgba(20,20,20,.40); border:none;
+          display:none; align-items:center; justify-content:center; }
+  #prev { left:calc(50% - 128px); }
+  #next { left:calc(50% + 82px); }
+  .step svg { width:20px; height:20px; }
+  .step svg path, .step svg rect { stroke:#fff; fill:#fff; stroke-width:0; }
+
+  /* 右上角：横屏/竖屏 圆钮（深色半透明圆 + 白字，参考图1/2/5） */
+  #orient { position:absolute; right:16px; top:16px; min-width:52px; height:52px; border-radius:50%;
+            background:rgba(20,20,20,.45); border:none; color:#fff; font-size:13px;
+            display:flex; align-items:center; justify-content:center; padding:0 10px; }
+
+  /* 左中：锁 */
+  #lock { position:absolute; left:14px; top:50%; width:40px; height:40px; margin-top:-20px;
+          border-radius:50%; background:rgba(20,20,20,.35); border:none;
+          display:flex; align-items:center; justify-content:center; }
+
+  /* 底部 */
+  #bottom { position:absolute; left:0; right:0; bottom:0; padding:0 16px calc(14px + env(safe-area-inset-bottom)); }
+  #bar { height:24px; display:flex; align-items:center; position:relative; cursor:pointer; }
+  #track { position:relative; width:100%; height:3px; border-radius:2px; background:rgba(255,255,255,.25); }
+  #played { position:absolute; left:0; top:0; bottom:0; width:0; border-radius:2px; background:#fff; }
+  #dot { position:absolute; top:50%; width:13px; height:13px; margin:-6.5px 0 0 -6.5px; border-radius:50%;
+         background:#fff; box-shadow:0 0 4px rgba(0,0,0,.4); }
+  #row { display:flex; align-items:center; height:40px; gap:4px; }
+  .rbtn { width:40px; height:40px; border:none; background:none; display:flex; align-items:center; justify-content:center; position:relative; }
+  #clock { color:#fff; font-size:13px; margin-left:6px; letter-spacing:.3px; white-space:nowrap; }
+  #spacer { flex:1; }
+
+  /* 加载圈 */
+  #spin { position:absolute; left:50%; top:50%; width:44px; height:44px; margin:-22px 0 0 -22px;
+          border:3px solid rgba(255,255,255,.25); border-top-color:#fff; border-radius:50%;
+          animation:rot .9s linear infinite; display:none; }
+  @keyframes rot { to { transform:rotate(360deg); } }
+
+  #lockedTag { position:absolute; left:14px; top:50%; transform:translateY(-50%);
+               color:rgba(255,255,255,.85); font-size:12px; display:none; }
+</style>
+</head>
+<body>
+<video id="v" playsinline webkit-playsinline></video>
+<div id="spin"></div>
+
+<div id="ctl">
+  <button id="big"><svg viewBox="0 0 24 24" id="bigIcon"><rect x="7" y="5" width="3.4" height="14" rx="1"></rect><rect x="13.6" y="5" width="3.4" height="14" rx="1"></rect></svg></button>
+  <button class="step" id="prev" title="上一集"><svg viewBox="0 0 24 24"><polygon points="19,5 10,12 19,19"></polygon><rect x="5" y="5" width="2.2" height="14" rx="1"></rect></svg></button>
+  <button class="step" id="next" title="下一集"><svg viewBox="0 0 24 24"><polygon points="5,5 14,12 5,19"></polygon><rect x="16.8" y="5" width="2.2" height="14" rx="1"></rect></svg></button>
+  <button id="orient">横屏</button>
+  <button id="lock"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9" rx="2"></rect><path d="M8 10.5 V7.5 a4 4 0 0 1 8 0 V10.5"></path><circle cx="12" cy="15" r="1.6" class="fill"></circle></svg></button>
+  <div id="bottom">
+    <div id="bar"><div id="track"><div id="played"></div><div id="dot"></div></div></div>
+    <div id="row">
+      <button class="rbtn" id="bRew"><svg class="ico" viewBox="0 0 24 24"><polygon points="19,5 10,12 19,19" class="fill"></polygon><rect x="5" y="5" width="2.2" height="14" rx="1" class="fill"></rect></svg></button>
+      <button class="rbtn" id="bPlay"><svg class="ico" viewBox="0 0 24 24" id="ppIcon"><rect x="7" y="5" width="3.4" height="14" rx="1" class="fill"></rect><rect x="13.6" y="5" width="3.4" height="14" rx="1" class="fill"></rect></svg></button>
+      <button class="rbtn" id="bVol"><svg class="ico" viewBox="0 0 24 24" id="volIcon"><polygon points="4,9 8,9 12,5 12,19 8,15 4,15" class="fill"></polygon></svg></button>
+      <span id="clock">00:00 / 00:00</span>
+      <span id="spacer"></span>
+      <button class="rbtn" id="bList"><svg class="ico" viewBox="0 0 24 24"><path d="M5 7 h14 M5 12 h14 M5 17 h14"></path></svg></button>
+    </div>
+  </div>
+</div>
+<div id="lockedTag">已锁定</div>
+
+<script>
+(function () {
+  'use strict';
+  var v = document.getElementById('v');
+  var ctl = document.getElementById('ctl');
+  var big = document.getElementById('big');
+  var bigIcon = document.getElementById('bigIcon');
+  var ppIcon = document.getElementById('ppIcon');
+  var orient = document.getElementById('orient');
+  var lockBtn = document.getElementById('lock');
+  var lockedTag = document.getElementById('lockedTag');
+  var bar = document.getElementById('bar');
+  var played = document.getElementById('played');
+  var dot = document.getElementById('dot');
+  var clock = document.getElementById('clock');
+  var spin = document.getElementById('spin');
+  var hls = null;
+  var durMs = 0, lastRpt = 0, locked = false;
+  var LANDSCAPE = false;
+
+  var PLAY = '<path d="M8 5 L19 12 L8 19 Z" class="fill"></path>';
+  var PAUSE = '<rect x="7" y="5" width="3.4" height="14" rx="1" class="fill"></rect><rect x="13.6" y="5" width="3.4" height="14" rx="1" class="fill"></rect>';
+
+  function fmt(ms) {
+    if (!ms || ms < 0) ms = 0;
+    var s = Math.floor(ms / 1000);
+    var h = Math.floor(s / 3600); s = s % 3600;
+    var m = Math.floor(s / 60); s = s % 60;
+    function z(n) { return (n < 10 ? '0' : '') + n; }
+    return h > 0 ? h + ':' + z(m) + ':' + z(s) : z(m) + ':' + z(s);
+  }
+  function js(fn) {
+    try { if (window.VieBridge && VieBridge[fn]) VieBridge[fn].apply(VieBridge, [].slice.call(arguments, 1)); } catch (e) {}
+  }
+  function report() {
+    var cur = Math.round(v.currentTime * 1000), dur = Math.round((v.duration || 0) * 1000);
+    js('time', cur, dur);
+    return [cur, dur];
+  }
+  function refresh() {
+    var d = v.duration || 0, c = v.currentTime || 0;
+    var p = d > 0 ? Math.min(1, c / d) : 0;
+    played.style.width = (p * 100) + '%';
+    dot.style.left = (p * 100) + '%';
+    clock.textContent = fmt(c * 1000) + ' / ' + fmt(d * 1000);
+    // 保险丝：中央按钮组跟播放状态走。个别 ROM 的 WebView 在 MSE 流上
+    // loadedmetadata/playing 偶发不回调（亲测踩过），timeupdate 每帧都在，
+    // 这里兜底同步，保证 ⏮⏭/大圆 一定会亮出来。
+    var pp = document.getElementById('prev');
+    if (pp.style.display !== 'flex') {
+      big.style.display = 'flex';
+      pp.style.display = 'flex';
+      document.getElementById('next').style.display = 'flex';
+    }
+  }
+
+  // ---------- 播放引擎装载 ----------
+  var origUrl = '';          // 未改写的原始地址（直链回退用）
+  var fallbacked = false;    // 只回退一次，避免两种引擎来回横跳
+  var bootAt = 0;
+  function boot(url, title, startMs, landscape) {
+    LANDSCAPE = !!landscape;
+    orient.textContent = LANDSCAPE ? '竖屏' : '横屏';
+    document.title = title || '';
+    stopHls();
+    origUrl = url;
+    bootAt = Date.now();
+    fallbacked = false;
+    // 8 秒起不播（代理拉不动/清单拉不到）→ 自动换直链，和「转到网址」同一路
+    setTimeout(function () {
+      if (!fallbacked && !v.duration && v.readyState < 2) fallbackDirect();
+    }, 8000);
+    var isM3u8 = /\.m3u8(\?|$)/i.test(url);
+    if (isM3u8 && window.Hls && Hls.isSupported()) {
+      hls = new Hls({ enableWorker: true, lowLatencyMode: false });
+      hls.loadSource(url);
+      hls.attachMedia(v);
+      hls.on(Hls.Events.MANIFEST_PARSED, function () { v.play().catch(function(){}); });
+      var retried = false;
+      hls.on(Hls.Events.ERROR, function (ev, data) {
+        if (data && data.fatal) {
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            // 代理拉不动先重试一次，再失败换直链
+            if (!retried) { retried = true; try { hls.startLoad(); } catch (e) { fallbackDirect(); } }
+            else fallbackDirect();
+          }
+          else js('error', (data.details || '解码错误'));
+        }
+      });
+    } else if (v.canPlayType('application/vnd.apple.mpegurl') || !isM3u8) {
+      v.src = url;
+      v.play().catch(function(){});
+    } else {
+      js('error', '此设备不支持 m3u8');
+      return;
+    }
+    if (startMs > 0) {
+      var seek = function () {
+        try { if (v.duration && startMs < v.duration * 1000 - 1000) v.currentTime = startMs / 1000; } catch (e) {}
+        v.removeEventListener('loadedmetadata', seek);
+      };
+      v.addEventListener('loadedmetadata', seek);
+    }
+  }
+  /** 代理链播不动 → 直接喂原始地址（WebView 原生引擎，实测能播的那条路） */
+  function fallbackDirect() {
+    if (fallbacked || !origUrl) return;
+    fallbacked = true;
+    stopHls();
+    v.src = origUrl;
+    v.play().catch(function(){});
+  }
+  function stopHls() {
+    if (hls) { try { hls.destroy(); } catch (e) {} hls = null; }
+  }
+
+  // ---------- video 事件 → 原生 ----------
+  v.addEventListener('loadedmetadata', function () {
+    spin.style.display = 'none';
+    setPP(!v.paused);   // 元数据一到就把大圆亮出来：在播=❚❚，待播=▶（否则没东西可点）
+    js('ready', Math.round(v.videoWidth || 0), Math.round(v.videoHeight || 0));
+    refresh();
+  });
+  v.addEventListener('error', function () {
+    spin.style.display = 'none';
+    // 经代理加载失败 → 先试直链；直链也失败才报错
+    if (!fallbacked && Date.now() - bootAt < 60000 && v.error) {
+      fallbackDirect();
+      return;
+    }
+    js('error', '加载失败');
+  });
+  v.addEventListener('timeupdate', function () {
+    refresh();
+    var now = Date.now();
+    if (now - lastRpt > 250) { lastRpt = now; report(); }
+  });
+  v.addEventListener('waiting', function () { spin.style.display = 'block'; js('buffering', true); });
+  v.addEventListener('playing', function () { spin.style.display = 'none'; js('buffering', false); setPP(true); });
+  v.addEventListener('pause', function () { setPP(false); js('paused'); report(); });
+  v.addEventListener('ended', function () { setPP(false); js('ended'); });
+
+  function setPP(playing) {
+    ppIcon.innerHTML = playing ? PAUSE : PLAY;
+    bigIcon.innerHTML = playing ? PAUSE : PLAY;
+    big.style.display = 'flex';
+    document.getElementById('prev').style.display = 'flex';
+    document.getElementById('next').style.display = 'flex';
+  }
+
+  // ---------- 控件事件 ----------
+  big.addEventListener('click', function () { toggle(); });
+  document.getElementById('bPlay').addEventListener('click', function () { toggle(); });
+  function toggle() {
+    if (v.paused) { if (v.ended && v.duration) v.currentTime = 0; v.play().catch(function(){}); }
+    else v.pause();
+  }
+  document.getElementById('bRew').addEventListener('click', function () { pvSeekBy(-10000); });
+  document.getElementById('bVol').addEventListener('click', function () {
+    v.muted = !v.muted;
+    var icon = document.getElementById('volIcon');
+    icon.innerHTML = v.muted
+      ? '<polygon points="4,9 8,9 12,5 12,19 8,15 4,15" class="fill"></polygon><path d="M16 9 l5 6 M21 9 l-5 6"></path>'
+      : '<polygon points="4,9 8,9 12,5 12,19 8,15 4,15" class="fill"></polygon><path d="M15.5 9 a4 4 0 0 1 0 6"></path>';
+  });
+  document.getElementById('bList').addEventListener('click', function () { js('list'); });
+  document.getElementById('prev').addEventListener('click', function () { js('prev'); });
+  document.getElementById('next').addEventListener('click', function () { js('next'); });
+  orient.addEventListener('click', function () { js('orient'); });
+  lockBtn.addEventListener('click', function () { js('lock'); });
+
+  // 进度条：点击 + 拖动
+  var dragging = false;
+  function barPos(ev) {
+    var r = bar.getBoundingClientRect();
+    var x = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+    return Math.min(1, Math.max(0, x / r.width));
+  }
+  function dragTo(ev) {
+    var p = barPos(ev);
+    played.style.width = (p * 100) + '%';
+    dot.style.left = (p * 100) + '%';
+    if (v.duration) clock.textContent = fmt(p * v.duration * 1000) + ' / ' + fmt(v.duration * 1000);
+  }
+  bar.addEventListener('pointerdown', function (ev) {
+    dragging = true; bar.setPointerCapture(ev.pointerId); dragTo(ev);
+  });
+  bar.addEventListener('pointermove', function (ev) { if (dragging) dragTo(ev); });
+  bar.addEventListener('pointerup', function (ev) {
+    dragging = false;
+    var p = barPos(ev);
+    if (v.duration) { v.currentTime = p * v.duration; js('seekTo', Math.round(p * v.duration * 1000)); }
+  });
+
+  // ---------- 原生调进来的接口 ----------
+  window.pvToggle = toggle;
+  window.pvSeekTo = function (ms) {
+    var d = v.duration || 0;
+    var t = Math.min(Math.max(0, ms / 1000), d > 0 ? d - 0.2 : 1e9);
+    v.currentTime = t;
+    refresh();
+  };
+  window.pvSeekBy = function (ms) {
+    var d = v.duration || 0;
+    var t = Math.min(Math.max(0, (v.currentTime || 0) + ms / 1000), d > 0 ? d - 0.2 : 1e9);
+    v.currentTime = t;
+    refresh();
+  };
+  window.pvControls = function (show) { ctl.className = show ? '' : 'off'; };
+  window.pvLock = function (on) {
+    locked = !!on;
+    ctl.className = locked ? 'off' : '';
+    lockBtn.style.display = 'flex';
+    lockedTag.style.display = locked ? 'block' : 'none';
+  };
+  window.pvOrient = function (landscape) {
+    LANDSCAPE = !!landscape;
+    orient.textContent = LANDSCAPE ? '竖屏' : '横屏';
+  };
+  window.pvPause = function () { try { v.pause(); } catch (e) {} };
+  window.pvPosition = function () { return report()[0]; };
+  window.pvDuration = function () { return Math.round((v.duration || 0) * 1000); };
+  window.pvIsPlaying = function () { return !v.paused && !v.ended; };
+  window.pvBoot = boot;
+
+  // 画面点击 → 原生切显隐控件。
+  // 注意：不用 closest()——SVG 子元素上 closest('button') 在部分 WebView 返回
+  // null（亲测踩坑），会导致点播放按钮误触发 tap 把控件藏掉。手动上溯最稳。
+  function inControl(n) {
+    while (n && n !== document.body) {
+      var tag = (n.tagName || '').toUpperCase();
+      if (tag === 'BUTTON' || n.id === 'bar') return true;
+      n = n.parentNode;
+    }
+    return false;
+  }
+  document.addEventListener('click', function (e) {
+    if (inControl(e.target)) return;
+    js('tap');
+  }, true);   // capture 阶段判定：按钮 handler 可能同步替换图标 innerHTML，
+              // 等冒泡到 document 时旧节点已脱离 DOM，上溯链断裂会误触发 tap
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>闪电球</title>
+<style>
+:root{
+  --logo-blue:#A9DBF8;
+  --ink:#1c2330;
+  --ink-2:#8b96a5;
+  --line:#2a2f3a;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:-apple-system,"PingFang SC","HarmonyOS Sans","Microsoft YaHei",sans-serif;
+  background:#ffffff;color:var(--ink);
+  display:flex;flex-direction:column;align-items:center;
+  padding:max(18px, env(safe-area-inset-top)) 22px 24px;
+}
+.stage{width:100%;max-width:520px;margin:auto 0;display:flex;flex-direction:column;align-items:center}
+
+/* ============ logo：浅蓝椭圆 + 闪电 + 飞鸟（照截图重绘） ============ */
+.logo{position:relative;width:210px;height:104px;margin-bottom:34px}
+.logo .blob{position:absolute;inset:0}
+.logo .birds{position:absolute;right:14px;top:16px;opacity:.85}
+
+/* ============ 地址栏 ============ */
+.bar{
+  width:100%;display:flex;align-items:center;gap:10px;
+  border:1.6px solid var(--line);border-radius:14px;
+  padding:0 14px;height:56px;background:#fff;
+  transition:border-color .15s ease, box-shadow .15s ease;
+}
+.bar:focus-within{border-color:#0a86d6;box-shadow:0 0 0 3px rgba(10,134,214,.12)}
+.bar input{
+  flex:1;border:0;outline:0;background:transparent;
+  font-size:15px;color:var(--ink);min-width:0;
+}
+.bar input::placeholder{color:#b6bfcc}
+.bar button{
+  border:0;background:transparent;padding:8px;margin-right:-6px;
+  cursor:pointer;color:var(--ink);display:flex;align-items:center;
+}
+.bar button:active{opacity:.55}
+.bar svg{display:block}
+
+/* ============ 快捷入口（基础版只放接口页） ============ */
+.chips{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;justify-content:center}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:8px 16px;border-radius:999px;
+  background:#f2f6fa;color:#38506a;font-size:13px;font-weight:600;
+  text-decoration:none;transition:transform .12s ease, background .12s ease;
+}
+.chip:active{transform:scale(.96);background:#e6eef6}
+.hint{margin-top:26px;font-size:11.5px;color:#b3bcc9;text-align:center;line-height:1.7}
+
+/* ============ 风险 / 赞助弹窗（继承原版逻辑） ============ */
+.gq-mask{
+  position:fixed;inset:0;z-index:9000;display:none;
+  align-items:center;justify-content:center;padding:18px;
+  background:rgba(12,16,22,.58);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+}
+.gq-mask.on{display:flex;animation:gqFade .18s ease}
+@keyframes gqFade{from{opacity:0}to{opacity:1}}
+
+.gq-box{
+  width:100%;max-width:352px;max-height:88vh;background:#fff;color:#171a1f;
+  border-radius:20px;overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:0 24px 64px -20px rgba(10,20,30,.55);
+  animation:gqIn .34s cubic-bezier(.175,.885,.32,1.275);
+}
+@keyframes gqIn{from{transform:scale(.92) translateY(10px);opacity:0}to{transform:none;opacity:1}}
+
+.gq-step{display:none;flex-direction:column;min-height:0}
+.gq-step.on{display:flex;animation:gqFade .22s ease}
+
+.gq-head{padding:22px 20px 4px;text-align:center;flex:0 0 auto}
+.gq-ico{display:block;font-size:42px;line-height:1;margin-bottom:10px;animation:gqBounce 2.2s infinite;
+  font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","EmojiOne Color",sans-serif}
+@keyframes gqBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.gq-title{font-size:16.5px;font-weight:700;color:#0a1a2b;letter-spacing:.2px}
+
+.gq-body{
+  padding:6px 20px 18px;color:#5a6f88;font-size:13px;line-height:1.7;
+  text-align:center;flex:1 1 auto;min-height:0;
+}
+.gq-body.scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;text-align:left}
+.gq-body.scroll::-webkit-scrollbar{width:4px}
+.gq-body.scroll::-webkit-scrollbar-thumb{background:#d4dbe5;border-radius:4px}
+.gq-body b{color:#0a1a2b;font-weight:600}
+.gq-body .gq-hl{color:#e64a19;font-weight:700}
+
+.gq-badge{
+  display:inline-block;background:#fff1ec;color:#d84315;font-size:11px;font-weight:700;
+  padding:3px 10px;border-radius:20px;margin-bottom:12px;
+}
+.gq-item{display:flex;gap:8px;margin-bottom:11px;font-size:12.5px;line-height:1.66}
+.gq-item .dot{flex:0 0 16px;height:16px;line-height:16px;text-align:center;font-size:9px}
+.gq-item.red .dot{color:#e5484d}
+.gq-item.blue .dot{color:#2f7fd1}
+.gq-item.amber .dot{color:#d97706}
+.gq-note{
+  background:#f7f9fc;border-left:3px solid #ffb020;border-radius:6px;
+  padding:8px 10px;font-size:11.5px;color:#7a8fa3;line-height:1.6;margin-top:2px;
+}
+
+.gq-foot{padding:0 18px 20px;display:flex;flex-direction:column;gap:9px;flex:0 0 auto}
+.gq-btn{
+  display:flex;align-items:center;justify-content:center;width:100%;height:44px;
+  border:0;border-radius:50px;font-family:inherit;font-size:14.5px;font-weight:600;
+  color:#fff;background:linear-gradient(135deg,#ff7043,#e64a19);cursor:pointer;
+  box-shadow:0 6px 16px -6px rgba(230,74,25,.6);transition:transform .15s,background .15s;
+  -webkit-tap-highlight-color:transparent;
+}
+.gq-btn:active{transform:scale(.97)}
+.gq-btn[disabled]{background:#c9d6e4;box-shadow:none;cursor:not-allowed;transform:none}
+.gq-btn.sec{
+  background:#fff;color:#7a8fa3;border:1.5px solid #dfe5ee;box-shadow:none;font-weight:500;
+}
+.gq-btn.sec:active{background:#f4f8fc}
+
+.gq-qr{display:block;width:188px;height:auto;margin:8px auto 0;border-radius:12px;border:1px solid #e8eaee;background:#fff}
+.gq-mono{font-variant-numeric:tabular-nums}
+
+/* 感谢页 QQ 提示 */
+.gq-qq{
+  margin-top:11px;padding:8px 10px;border-radius:9px;background:#fff8f5;
+  border:1px dashed #ffcdbd;font-size:11.5px;color:#8a5a4a;line-height:1.75;
+}
+.gq-qq b{color:#e64a19;font-weight:700;letter-spacing:.3px}
+
+/* 弹窗频率提示（每页底部小字） */
+.gq-freq{
+  margin-top:13px;font-size:10.5px;color:#9aa3b2;
+  letter-spacing:.2px;display:flex;align-items:center;justify-content:center;gap:5px;
+}
+.gq-freq::before,.gq-freq::after{content:'';width:16px;height:1px;background:#e2e6ec}
+
+@media (prefers-color-scheme:dark){
+  .gq-mask{background:rgba(4,6,10,.7)}
+  .gq-box{background:#161920;color:#e7eaf0}
+  .gq-title,.gq-body b{color:#f1f4f9}
+  .gq-body{color:#98a2b3}
+  .gq-badge{background:#2a1a13;color:#ff8a65}
+  .gq-note{background:#1b1f28;color:#8b98a8}
+  .gq-btn.sec{background:#1b1f28;color:#98a2b3;border-color:#2c3340}
+  .gq-qr{border-color:#2c3340}
+}
+
+</style>
+</head>
+<body>
+  <div class="stage">
+    <!-- logo -->
+    <div class="logo" aria-label="闪电球">
+      <svg class="blob" viewBox="0 0 210 104" xmlns="http://www.w3.org/2000/svg">
+        <ellipse cx="100" cy="52" rx="92" ry="44" fill="#A9DBF8"/>
+        <!-- 闪电 -->
+        <path d="M96 18 L76 58 L94 58 L86 88 L118 48 L99 48 L112 18 Z"
+              fill="#ffffff" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+        <!-- 飞鸟两三只 -->
+        <path d="M186 18 q4 -5 8 0 q4 -5 8 0" stroke="#3a4a5c" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+        <path d="M172 32 q3 -4 6 0 q3 -4 6 0" stroke="#3a4a5c" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        <path d="M190 40 q2.5 -3.5 5 0 q2.5 -3.5 5 0" stroke="#3a4a5c" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div>
+
+    <!-- 地址栏 -->
+    <form class="bar" id="goForm">
+      <input id="addr" type="text" autocomplete="off" autocapitalize="off"
+             spellcheck="false" placeholder="输入网址">
+      <button type="button" id="btnScan" aria-label="扫一扫">
+        <!-- 取景框式扫码图标（照截图风格） -->
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M4 8 V6 a2 2 0 0 1 2 -2 h2"/>
+          <path d="M16 4 h2 a2 2 0 0 1 2 2 v2"/>
+          <path d="M20 16 v2 a2 2 0 0 1 -2 2 h-2"/>
+          <path d="M8 20 H6 a2 2 0 0 1 -2 -2 v-2"/>
+          <path d="M4 12 h16"/>
+        </svg>
+      </button>
+    </form>
+
+    <!-- 快捷入口 -->
+    <nav class="chips">
+      <a class="chip" href="api.html">⚡ 接口大全本地版</a>
+      <a class="chip" href="https://0.wudaozhe.net">⚡ 接口大全在线版</a>
+    </nav>
+
+    <p class="hint">闪电球 · 简单、快、不打扰</p>
+  </div>
+
+<!-- ================= 风险 / 赞助弹窗（继承原版逻辑，内联不跳转） ================= -->
+<!-- ================= 风险 / 赞助弹窗（内联，不跳转） ================= -->
+<div class="gq-mask" id="gqMask" aria-hidden="true">
+  <div class="gq-box" role="dialog" aria-modal="true" aria-label="风险告警">
+
+    <!-- 第 1 页：风险 · 接口采集 -->
+    <section class="gq-step" id="gq-s1" data-cd="5">
+      <div class="gq-head">
+        <span class="gq-ico">⚠️</span>
+        <div class="gq-title">风险告警 · 爬虫接口</div>
+      </div>
+      <div class="gq-body scroll">
+        <div style="text-align:center"><span class="gq-badge">第 1 页 / 共 2 页 · 请务必读完</span></div>
+        <div class="gq-item red"><span class="dot">●</span><span><b>接口由自动程序采集。</b>本应用所有接口均来自网络公开资源收集整理，由自动程序抓取，<b>非人工审核</b>，来源为第三方，<b>不保证可用性、准确性、时效性与安全性</b>；接口失效、变更、报错均属正常现象。</span></div>
+        <div class="gq-item amber"><span class="dot">●</span><span><b>爬虫接口存在风险。</b>采集来的接口可能携带失效链接、跳转广告、恶意脚本或不良内容，由此导致的设备异常、隐私泄露、财产损失等后果，<b>需由使用者自行承担</b>。</span></div>
+        <div class="gq-item blue"><span class="dot">●</span><span>本应用<b>不采集、不上传</b>你的任何信息，请放心使用。</span></div>
+        <div class="gq-note">看不懂以上风险提示的，请直接关闭页面退出。本站完全免费、无任何收费项目，也请勿向任何人付费购买本站资源。</div>
+      </div>
+      <div class="gq-foot">
+        <button class="gq-btn" data-cdbtn onclick="GQ.next()">我已了解，继续</button>
+      </div>
+    </section>
+
+    <!-- 第 2 页：风险 · 法律法规 -->
+    <section class="gq-step" id="gq-s2" data-cd="5">
+      <div class="gq-head">
+        <span class="gq-ico">⚖️</span>
+        <div class="gq-title">风险告警 · 法律法规</div>
+      </div>
+      <div class="gq-body scroll">
+        <div style="text-align:center"><span class="gq-badge">第 2 页 / 共 2 页 · 请务必读完</span></div>
+        <div class="gq-item red"><span class="dot">●</span><span><b>未成年人提示。</b>本应用不适合未成年人使用，<b>建议未成年人立即退出</b>；确需使用的，应先取得<b>监护人明确同意</b>，并在监护人陪同下使用。</span></div>
+        <div class="gq-item blue"><span class="dot">●</span><span><b>转载与分发须知。</b>对本应用资源进行<b>转载或分发</b>时，必须遵守你所在国家或地区的法律法规；因违反当地法律产生的<b>一切法律责任由行为人自行承担</b>。</span></div>
+        <div class="gq-item amber"><span class="dot">●</span><span><b>合规使用声明。</b>请勿将本应用资源用于<b>传播违法信息、侵犯他人知识产权、绕过合法订阅付费</b>等违规违法行为。</span></div>
+        <div class="gq-item amber"><span class="dot">●</span><span><b>风险自负。</b>点击“我已了解”即视为你已充分理解并接受上述全部风险，<b>继续使用所产生的一切后果由你自行承担</b>，本应用开发者不承担任何责任。</span></div>
+        <div class="gq-note">如果你不同意上述任何一条，请立即关闭页面退出。</div>
+      </div>
+      <div class="gq-foot">
+        <button class="gq-btn" data-cdbtn onclick="GQ.next()">我已了解，继续</button>
+      </div>
+    </section>
+
+    <!-- 简略警告 -->
+    <section class="gq-step" id="gq-s3">
+      <div class="gq-head">
+        <span class="gq-ico">🛡️</span>
+        <div class="gq-title">风险提醒</div>
+      </div>
+      <div class="gq-body scroll">
+        <div style="text-align:center"><span class="gq-badge" id="gqS3Badge">风险提醒</span></div>
+        <div class="gq-item red"><span class="dot">●</span><span><b>爬虫接口有风险。</b>接口来源第三方、非人工审核，可用性与安全性不作任何保证。</span></div>
+        <div class="gq-item amber"><span class="dot">●</span><span><b>请勿违规使用。</b>禁止用于传播违法信息、侵犯他人知识产权或绕过合法订阅付费。</span></div>
+        <div class="gq-item blue"><span class="dot">●</span><span><b>风险自负。</b>使用本应用一切使用后果由你自行承担，与开发者无关。</span></div>
+        <div class="gq-note">详细的风险与法律提示，已在首次打开时完整告知。这次只做简要提醒。</div>
+      </div>
+      <div class="gq-foot">
+        <button class="gq-btn" onclick="GQ.next()">我已了解，继续</button>
+      </div>
+    </section>
+
+    <!-- 赞助页 -->
+    <section class="gq-step" id="gq-s4">
+      <div class="gq-head">
+        <span class="gq-ico"></span>
+        <div class="gq-title">你已经用了一段时间了</div>
+      </div>
+      <div class="gq-body">
+        <p style="margin-top:14px">如果本应用确实帮你省下了<br>到处找接口、一个个试链接的时间，</p>
+        <p class="gq-hl" style="margin-top:10px;font-size:14.5px">不妨给开发者加个鸡腿</p>
+        <p style="font-size:11.5px;color:#8b9eb0;margin-top:16px;line-height:1.7">不打赏也能继续用，功能完全一样，<br>白嫖永远是第一原则。</p>
+      </div>
+      <div class="gq-foot">
+        <button class="gq-btn" onclick="GQ.next()">好的，给他加个鸡腿</button>
+        <button class="gq-btn sec" onclick="GQ.reject()">下次一定，继续白嫖</button>
+      </div>
+    </section>
+
+    <!-- 赞助 · 感谢页 -->
+    <section class="gq-step" id="gq-s5">
+      <div class="gq-head">
+        <span class="gq-ico">❤️</span>
+        <div class="gq-title">感谢支持</div>
+      </div>
+      <div class="gq-body">
+        <p style="font-size:12.5px;font-weight:600;color:#e64a19;margin-bottom:8px">微信扫码，随缘即可</p>
+        <img class="gq-qr" id="gqQr" alt="微信赞赏二维码">
+        <div class="gq-qq">凭赞助截图加 Q：<b id="gqQq">—</b><br>有资源优先分享给你</div>
+      </div>
+      <div class="gq-foot">
+        <button class="gq-btn" onclick="GQ.finish()">完成并关闭</button>
+      </div>
+    </section>
+
+    <!-- 拒绝赞助 · 理解页 -->
+    <section class="gq-step" id="gq-s6">
+      <div class="gq-head">
+        <div class="gq-title">完全理解</div>
+      </div>
+      <div class="gq-body">
+        <p style="margin-top:14px">我们将继续免费开放，接口照旧更新，<br>功能一分不少。</p>
+        <p style="font-size:11.5px;color:#8b9eb0;margin-top:16px;line-height:1.7">哪天心情好、手头宽裕了，<br>再回来请给他加个鸡腿也不迟 🙂</p>
+        <p class="gq-freq">自动弹窗频率：每月 3 次</p>
+      </div>
+      <div class="gq-foot">
+        <button class="gq-btn" onclick="GQ.finish()">退出继续</button>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+/* ==========================================================================
+   风险 / 赞助弹窗 · 内联版
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var KEY = 'haoduojiekou_guide_v1';
+
+  var HOUR = 36e5, DAY = 864e5;
+  var FIRST_BATCH_SIZE = 1;
+  var LATER_BATCH_SIZE = 3;
+  var GAP_MS = HOUR;
+  var SECOND_BATCH_DELAY = 7 * DAY;
+  var MONTH_DELAY = 30 * DAY;
+
+  var FALLBACK_QR = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODgiIGhlaWdodD0iMTg4Ij48cmVjdCB3aWR0aD0iMTg4IiBoZWlnaHQ9IjE4OCIgZmlsbD0iI2Y3ZjhmYSIvPjxyZWN0IHg9Ii41IiB5PSIuNSIgd2lkdGg9IjE4NyIgaGVpZ2h0PSIxODciIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2U4ZWFlZSIvPjx0ZXh0IHg9Ijk0IiB5PSI5OCIgZm9udC1zaXplPSIxMyIgZmlsbD0iIzlhYTNiMiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiPuS6jOe7tOeggeacqumFjee9rjwvdGV4dD48L3N2Zz4=';
+  var SP = { qr: FALLBACK_QR, qq: '—' };
+
+  var flow = [], idx = 0, preview = false;
+  var mem = null;
+
+  function load() {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
+    if (!s || typeof s !== 'object') s = (mem && typeof mem === 'object') ? mem : {};
+    if (typeof s.batch !== 'number' || s.batch < 0) s.batch = 0;
+    if (typeof s.count !== 'number' || s.count < 0) s.count = 0;
+    if (typeof s.batchStartAt !== 'number' || s.batchStartAt < 0) s.batchStartAt = 0;
+    if (typeof s.lastShowAt !== 'number' || s.lastShowAt < 0) s.lastShowAt = 0;
+    if (typeof s.firstRunAt !== 'number' || s.firstRunAt < 0) s.firstRunAt = 0;
+    if (typeof s.totalShows !== 'number' || s.totalShows < 0) s.totalShows = 0;
+    return s;
+  }
+  function save(s) {
+    mem = s;
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+  }
+  function batchSize(s) { return (s.batch || 1) <= 1 ? FIRST_BATCH_SIZE : LATER_BATCH_SIZE; }
+  function nextBatchAt(s) {
+    if (!s.batchStartAt) return 0;
+    return s.batchStartAt + ((s.batch <= 1) ? SECOND_BATCH_DELAY : MONTH_DELAY);
+  }
+
+  function flowFor(s, n) {
+    if ((s.batch || 1) <= 1) return ['s1', 's2'];
+    if (s.batch === 2 && n === 1) return ['s3', 's4', 's5'];
+    return ['s4', 's5'];
+  }
+
+  var qrFailed = '';
+  function paintSponsor() {
+    var img = document.getElementById('gqQr');
+    if (img && img.getAttribute('src') !== SP.qr) {
+      img.onerror = function () {
+        img.onerror = null;
+        img.src = FALLBACK_QR;
+        if (qrFailed !== SP.qr && window.console && console.warn) {
+          qrFailed = SP.qr;
+          console.warn('[赞助二维码] 加载失败，已用占位图：' + SP.qr);
+        }
+      };
+      img.src = SP.qr;
+    }
+    var q = document.getElementById('gqQq');
+    if (q) q.textContent = SP.qq || '—';
+  }
+
+  function startCd(btn, sec) {
+    if (!btn) return;
+    if (btn._t) clearInterval(btn._t);
+    var left = sec;
+    btn.disabled = true;
+    btn.textContent = '我已了解，继续 (' + left + 's)';
+    btn._t = setInterval(function () {
+      left--;
+      if (left > 0) {
+        btn.textContent = '我已了解，继续 (' + left + 's)';
+      } else {
+        clearInterval(btn._t); btn._t = null;
+        btn.disabled = false;
+        btn.textContent = '我已了解，继续';
+      }
+    }, 1000);
+  }
+
+  function showStep(id) {
+    var all = document.querySelectorAll('.gq-step');
+    for (var i = 0; i < all.length; i++) all[i].classList.remove('on');
+    var el = document.getElementById('gq-' + id);
+    if (!el) return;
+    el.classList.add('on');
+    var body = el.querySelector('.gq-body');
+    if (body) body.scrollTop = 0;
+    var sec = parseInt(el.getAttribute('data-cd') || '0', 10);
+    if (sec > 0) startCd(el.querySelector('.gq-btn[data-cdbtn]'), sec);
+  }
+
+  function open(fl, isPreview, displayNo) {
+    preview = !!isPreview;
+    flow = (fl || ['s4', 's5']).slice();
+    idx = 0;
+    var badge = document.getElementById('gqS3Badge');
+    if (badge) badge.textContent = '风险提醒 · 第 ' + (displayNo || 1) + ' 次';
+    paintSponsor();
+    var mask = document.getElementById('gqMask');
+    mask.classList.add('on');
+    mask.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    showStep(flow[0]);
+  }
+
+  function next() {
+    idx++;
+    if (idx >= flow.length) { finish(); return; }
+    showStep(flow[idx]);
+  }
+
+  function reject() { showStep('s6'); }
+
+  function close() {
+    var mask = document.getElementById('gqMask');
+    mask.classList.remove('on');
+    mask.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    var all = document.querySelectorAll('.gq-step .gq-btn[data-cdbtn]');
+    for (var i = 0; i < all.length; i++) {
+      if (all[i]._t) { clearInterval(all[i]._t); all[i]._t = null; }
+    }
+    flow = []; idx = 0;
+  }
+
+  function finish() {
+    if (!preview) {
+      var s = load();
+      var size = batchSize(s);
+      s.count = Math.min(s.count + 1, size);
+      s.lastShowAt = Date.now();
+      s.totalShows = (s.totalShows || 0) + 1;
+      save(s);
+    }
+    close();
+  }
+
+  function boot() {
+    var s = load();
+    if (!s.firstRunAt) s.firstRunAt = Date.now();
+    if (!s.batchStartAt) { s.batch = 1; s.batchStartAt = Date.now(); s.count = 0; }
+    save(s);
+
+    var now = Date.now();
+    var size = batchSize(s);
+
+    if (s.count >= size) {
+      if (now < nextBatchAt(s)) return;
+      s.batch += 1; s.count = 0; s.batchStartAt = now; save(s);
+    } else if (s.count > 0 && now - s.lastShowAt < GAP_MS) {
+      return;
+    }
+
+    var n = s.count + 1;
+    var fl = flowFor(s, n);
+    setTimeout(function () { open(fl, false, n); }, 420);
+  }
+
+  function applySponsor(sp) {
+    if (!sp || typeof sp !== 'object') return;
+    if (sp.qr) SP.qr = sp.qr;
+    if (sp.qq) SP.qq = String(sp.qq);
+    paintSponsor();
+  }
+  document.addEventListener('hjk:data', function (e) {
+    applySponsor(e.detail && e.detail.site && e.detail.site.sponsor);
+  });
+
+  window.GQ = { next: next, finish: finish, reject: reject, close: close, open: open };
+
+  function start() { boot(); }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
+</script>
+
+
+<script>
+/* ==========================================================================
+   风险 / 赞助弹窗 · 内联版
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var KEY = 'haoduojiekou_guide_v1';
+
+  var HOUR = 36e5, DAY = 864e5;
+  var FIRST_BATCH_SIZE = 1;
+  var LATER_BATCH_SIZE = 3;
+  var GAP_MS = HOUR;
+  var SECOND_BATCH_DELAY = 7 * DAY;
+  var MONTH_DELAY = 30 * DAY;
+
+  var FALLBACK_QR = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxODgiIGhlaWdodD0iMTg4Ij48cmVjdCB3aWR0aD0iMTg4IiBoZWlnaHQ9IjE4OCIgZmlsbD0iI2Y3ZjhmYSIvPjxyZWN0IHg9Ii41IiB5PSIuNSIgd2lkdGg9IjE4NyIgaGVpZ2h0PSIxODciIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2U4ZWFlZSIvPjx0ZXh0IHg9Ijk0IiB5PSI5OCIgZm9udC1zaXplPSIxMyIgZmlsbD0iIzlhYTNiMiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1mYW1pbHk9InNhbnMtc2VyaWYiPuS6jOe7tOeggeacqumFjee9rjwvdGV4dD48L3N2Zz4=';
+  var SP = { qr: FALLBACK_QR, qq: '—' };
+
+  var flow = [], idx = 0, preview = false;
+  var mem = null;
+
+  function load() {
+    var s = null;
+    try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
+    if (!s || typeof s !== 'object') s = (mem && typeof mem === 'object') ? mem : {};
+    if (typeof s.batch !== 'number' || s.batch < 0) s.batch = 0;
+    if (typeof s.count !== 'number' || s.count < 0) s.count = 0;
+    if (typeof s.batchStartAt !== 'number' || s.batchStartAt < 0) s.batchStartAt = 0;
+    if (typeof s.lastShowAt !== 'number' || s.lastShowAt < 0) s.lastShowAt = 0;
+    if (typeof s.firstRunAt !== 'number' || s.firstRunAt < 0) s.firstRunAt = 0;
+    if (typeof s.totalShows !== 'number' || s.totalShows < 0) s.totalShows = 0;
+    return s;
+  }
+  function save(s) {
+    mem = s;
+    try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {}
+  }
+  function batchSize(s) { return (s.batch || 1) <= 1 ? FIRST_BATCH_SIZE : LATER_BATCH_SIZE; }
+  function nextBatchAt(s) {
+    if (!s.batchStartAt) return 0;
+    return s.batchStartAt + ((s.batch <= 1) ? SECOND_BATCH_DELAY : MONTH_DELAY);
+  }
+
+  function flowFor(s, n) {
+    if ((s.batch || 1) <= 1) return ['s1', 's2'];
+    if (s.batch === 2 && n === 1) return ['s3', 's4', 's5'];
+    return ['s4', 's5'];
+  }
+
+  var qrFailed = '';
+  function paintSponsor() {
+    var img = document.getElementById('gqQr');
+    if (img && img.getAttribute('src') !== SP.qr) {
+      img.onerror = function () {
+        img.onerror = null;
+        img.src = FALLBACK_QR;
+        if (qrFailed !== SP.qr && window.console && console.warn) {
+          qrFailed = SP.qr;
+          console.warn('[赞助二维码] 加载失败，已用占位图：' + SP.qr);
+        }
+      };
+      img.src = SP.qr;
+    }
+    var q = document.getElementById('gqQq');
+    if (q) q.textContent = SP.qq || '—';
+  }
+
+  function startCd(btn, sec) {
+    if (!btn) return;
+    if (btn._t) clearInterval(btn._t);
+    var left = sec;
+    btn.disabled = true;
+    btn.textContent = '我已了解，继续 (' + left + 's)';
+    btn._t = setInterval(function () {
+      left--;
+      if (left > 0) {
+        btn.textContent = '我已了解，继续 (' + left + 's)';
+      } else {
+        clearInterval(btn._t); btn._t = null;
+        btn.disabled = false;
+        btn.textContent = '我已了解，继续';
+      }
+    }, 1000);
+  }
+
+  function showStep(id) {
+    var all = document.querySelectorAll('.gq-step');
+    for (var i = 0; i < all.length; i++) all[i].classList.remove('on');
+    var el = document.getElementById('gq-' + id);
+    if (!el) return;
+    el.classList.add('on');
+    var body = el.querySelector('.gq-body');
+    if (body) body.scrollTop = 0;
+    var sec = parseInt(el.getAttribute('data-cd') || '0', 10);
+    if (sec > 0) startCd(el.querySelector('.gq-btn[data-cdbtn]'), sec);
+  }
+
+  function open(fl, isPreview, displayNo) {
+    preview = !!isPreview;
+    flow = (fl || ['s4', 's5']).slice();
+    idx = 0;
+    var badge = document.getElementById('gqS3Badge');
+    if (badge) badge.textContent = '风险提醒 · 第 ' + (displayNo || 1) + ' 次';
+    paintSponsor();
+    var mask = document.getElementById('gqMask');
+    mask.classList.add('on');
+    mask.setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden';
+    showStep(flow[0]);
+  }
+
+  function next() {
+    idx++;
+    if (idx >= flow.length) { finish(); return; }
+    showStep(flow[idx]);
+  }
+
+  function reject() { showStep('s6'); }
+
+  function close() {
+    var mask = document.getElementById('gqMask');
+    mask.classList.remove('on');
+    mask.setAttribute('aria-hidden', 'true');
+    document.body.style.overflow = '';
+    var all = document.querySelectorAll('.gq-step .gq-btn[data-cdbtn]');
+    for (var i = 0; i < all.length; i++) {
+      if (all[i]._t) { clearInterval(all[i]._t); all[i]._t = null; }
+    }
+    flow = []; idx = 0;
+  }
+
+  function finish() {
+    if (!preview) {
+      var s = load();
+      var size = batchSize(s);
+      s.count = Math.min(s.count + 1, size);
+      s.lastShowAt = Date.now();
+      s.totalShows = (s.totalShows || 0) + 1;
+      save(s);
+    }
+    close();
+  }
+
+  function boot() {
+    var s = load();
+    if (!s.firstRunAt) s.firstRunAt = Date.now();
+    if (!s.batchStartAt) { s.batch = 1; s.batchStartAt = Date.now(); s.count = 0; }
+    save(s);
+
+    var now = Date.now();
+    var size = batchSize(s);
+
+    if (s.count >= size) {
+      if (now < nextBatchAt(s)) return;
+      s.batch += 1; s.count = 0; s.batchStartAt = now; save(s);
+    } else if (s.count > 0 && now - s.lastShowAt < GAP_MS) {
+      return;
+    }
+
+    var n = s.count + 1;
+    var fl = flowFor(s, n);
+    setTimeout(function () { open(fl, false, n); }, 420);
+  }
+
+  function applySponsor(sp) {
+    if (!sp || typeof sp !== 'object') return;
+    if (sp.qr) SP.qr = sp.qr;
+    if (sp.qq) SP.qq = String(sp.qq);
+    paintSponsor();
+  }
+  // 赞助信息内联（首页与壳完全独立，改这里即可）
+  applySponsor({ qr: 'https://0.wudaozhe.net/vip/zsm.jpg', qq: '1480570637' });
+
+  window.GQ = { next: next, finish: finish, reject: reject, close: close, open: open };
+
+  function start() { boot(); }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
+
+</script>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 地址栏 ---------- */
+  var form = document.getElementById('goForm');
+  var input = document.getElementById('addr');
+
+  function normalize(raw) {
+    var s = (raw || '').trim();
+    if (!s) return '';
+    if (/^(https?|hjk):\/\//i.test(s)) return s;
+    // 像网址的（有点、无空格）→ 自动补 https
+    if (/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(s) && !/\s/.test(s)) return 'https://' + s;
+    // 否则当搜索词
+    return 'https://www.bing.com/search?q=' + encodeURIComponent(s);
+  }
+
+  function go() {
+    var u = normalize(input.value);
+    if (!u) { input.focus(); return; }
+    location.href = u;
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    go();
+  });
+
+  document.getElementById('btnScan').addEventListener('click', function () {
+    // 壳会拦截 hjk://scan 并打开自带扫码
+    location.href = 'hjk://scan';
+  });
+
+  input.focus();
+})();
+</script>
+</body>
+</html>
