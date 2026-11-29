@@ -1,0 +1,350 @@
+name: 打包 APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      versionName:
+        description: "versionName，例如 2.0.1；留空则用 app-config.json 的值"
+        required: false
+        default: ""
+      versionCode:
+        description: "versionCode 整数，必须大于上一版；留空则用 app-config.json 的值"
+        required: false
+        default: ""
+
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - "app-config.json"
+      - "src/**"
+      - "libs/**"
+      - "keystore/**"
+      - "build.sh"
+      - "tools/**"
+      - ".github/workflows/build.yml"
+      - ".github/workflows/buil.yml"
+
+permissions:
+  contents: write
+
+# 发布构建不允许被后一次取消：产物的提交动作跑在最后，
+# 中途被 cancel-in-progress 掐掉，APK 就只留在 Actions 里，永远进不了仓库。
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+        with:
+          # 完整历史：push 前 rebase 需要远端基点，浅克隆会导致 pull --rebase 失败
+          fetch-depth: 0
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 准备 Android SDK
+        run: bash tools/prepare_sdk.sh
+
+      - name: 安装 Pillow
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow \
+            || python3 -m pip install --quiet --user pillow \
+            || python3 -m pip install --quiet pillow \
+            || echo "::warning::Pillow 未安装，将跳过图标重新生成"
+
+      # ---------------------------------------------------------------
+      # 签名密钥直接内嵌在下面（项目不涉密，图省事）
+      #
+      # 这串东西就是 keystore 文件本身（base64），口令也在旁边。
+      # 好处：CI 与本地打出完全相同的证书，用户能覆盖安装，不会有
+      # 「软件冲突 / 需先卸载」的坑。
+      #
+      # ★ 要换证书时，三处一起改：
+      #     1) 下面的 KS_B64（base64 -w0 你的.jks）
+      #     2) KS_PASS / KS_ALIAS / KS_KEY_PASS
+      #     3) app-config.json 的 certSha256（apksigner verify --print-certs 得到）
+      #   换完老用户必须卸载重装（这是 Android 的规则，绕不过）。
+      # ---------------------------------------------------------------
+      - name: 还原签名密钥
+        env:
+          # 下行是 keystore 的 base64（多行拼接，等价于一行长字符串）
+          KS_B64: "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"
+        run: |
+          set -e
+          KS_PASS="android"
+          KS_ALIAS="haoduojiekou"
+          KS_KEY_PASS="android"
+
+          if [ -z "${KS_B64}" ]; then
+            echo "::error::工作流里的 KS_B64 是空的"
+            exit 1
+          fi
+
+          mkdir -p keystore
+          printf '%s' "${KS_B64}" | base64 -d > keystore/release.jks
+          test -s keystore/release.jks || { echo "::error::base64 还原失败"; exit 1; }
+
+          {
+            echo "KEYSTORE_PATH=${GITHUB_WORKSPACE}/keystore/release.jks"
+            echo "KEYSTORE_PASSWORD=${KS_PASS}"
+            echo "KEY_ALIAS=${KS_ALIAS}"
+            echo "KEY_PASSWORD=${KS_KEY_PASS}"
+          } >> "${GITHUB_ENV}"
+
+          echo "签名密钥已还原：$(stat -c%s keystore/release.jks) 字节"
+          # 立刻验一下口令对不对，早失败好排查
+          keytool -list -keystore keystore/release.jks -storepass "${KS_PASS}" \
+            -alias "${KS_ALIAS}" | grep -i "fingerprint\|SHA1\|SHA-1" || true
+
+      # 工作流文件名可能是 buil.yml 或 build.yml（历史原因两个都认）。
+      # build.sh 会从 build.yml 里还原签名密钥，文件名对不上就会现生成一把新证书，
+      # 打出来的包装不到老用户手机上。这里先把它对齐成 build.yml。
+      - name: 统一工作流文件名（供 build.sh 取签名密钥）
+        run: |
+          set -e
+          if [ ! -f .github/workflows/build.yml ] && [ -f .github/workflows/buil.yml ]; then
+            cp .github/workflows/buil.yml .github/workflows/build.yml
+            echo "已从 buil.yml 复制出 build.yml"
+          fi
+          ls -l .github/workflows/
+
+      - name: 构建明文版
+        env:
+          VN: ${{ inputs.versionName }}
+          VC: ${{ inputs.versionCode }}
+        run: |
+          set -e
+          # 版本号覆盖经 VIE_VERSION_NAME / VIE_VERSION_CODE 传入 build.sh，
+          # 由 build.sh 统一处理（否则内部再跑一次 apply_config 会覆盖回配置原值）
+          VIE_PLAIN=1 VIE_VERSION_NAME="${VN}" VIE_VERSION_CODE="${VC}" bash build.sh
+          rm -rf dist
+          mkdir -p dist
+          for f in build/*.apk; do
+            case "$f" in
+              *aligned.apk|*unsigned.apk|*base.apk) continue ;;
+            esac
+            cp "$f" dist/
+          done
+
+      # 单测：放在明文版构建之后，build/classes 已生成，不必再构建一次。
+      # 任何一条挂掉整个 workflow 就红，避免带病出包。
+      - name: 单元测试
+        run: bash tools/run_tests.sh
+
+      - name: 构建混淆版
+        run: |
+          set -e
+          VIE_OBFUSCATE=1 bash build.sh
+          for f in build/*.apk; do
+            case "$f" in
+              *aligned.apk|*unsigned.apk|*base.apk) continue ;;
+            esac
+            cp "$f" dist/
+          done
+          ls -lh dist
+
+      - name: 构建加固版
+        run: |
+          set -e
+          VIE_HARDEN=1 bash build.sh
+          for f in build/*.apk; do
+            case "$f" in
+              *aligned.apk|*unsigned.apk|*base.apk) continue ;;
+            esac
+            cp "$f" dist/
+          done
+          # 发布文件随产物一起输出：本版模板 + 下版配置（每次构建都会刷新，不是一次性的）
+          mkdir -p dist/update
+          cp -f tools/update/update.json tools/update/app-config.next.json dist/update/
+          ls -lh dist dist/update
+
+      - name: 产物信息
+        run: |
+          set -e
+          AAPT2="$(ls -d "${ANDROID_HOME}"/build-tools/*/ | sort -V | tail -n 1)aapt2"
+          APKSIGNER="$(dirname "${AAPT2}")/apksigner"
+          for apk in dist/*.apk; do
+            echo "== ${apk}"
+            "${AAPT2}" dump badging "${apk}" > /tmp/badging.txt 2>/dev/null || true
+            head -n 2 /tmp/badging.txt || true
+            "${APKSIGNER}" verify --print-certs "${apk}" 2>/dev/null \
+              | grep -E "certificate SHA-256 digest" | head -n 1 || true
+          done
+
+      - name: 上传 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ github.run_number }}
+          path: |
+            dist/*.apk
+            dist/update/*.json
+          if-no-files-found: error
+          retention-days: 30
+
+      # -----------------------------------------------------------------
+      # 产物交回仓库：加固版 APK → apk/；本版更新校验模板 + 下版配置 → tools/update/
+      #
+      # 之前的问题：提交步骤只在「构建全绿」时才跑，而且 push 一次失败整个
+      # 产物就留在 Actions 里没进仓库。现在改成：
+      #   · always() 跑 —— 构建中途挂了，build.sh 也会先把 tools/update/ 刷新好
+      #     （脚本第一步就生成），下版配置照样入库；APK 没打出来就不复制；
+      #   · push 前先 pull --rebase，失败自动重试一次，避免并发跑两次时互相顶掉；
+      #   · 只要有一个文件有变化就提交，没有变化才跳过。
+      # -----------------------------------------------------------------
+      # -----------------------------------------------------------------
+      # 产物交回仓库：加固版 APK → apk/；本版更新校验模板 + 下版配置 → tools/update/
+      #
+      # 这里踩过的坑，逐条对应到实现：
+      #   1. 「只在 push 时提交」—— 手动 Run workflow 打出来的包永远不进仓库。
+      #      改成 always()，push / 手动 / tag 都提交（tag 提交到默认分支）。
+      #   2. 「git pull --rebase」—— Actions 检出的是游离 HEAD，pull 会直接报
+      #      "not currently on a branch"，重试三次全是白重试。改成 fetch +
+      #      checkout -B，每次都基于远端最新重建提交。
+      #   3. 「cancel-in-progress」—— 连推两次，前一次跑到底被取消，产物没入库。
+      #      已在顶层关掉。
+      #   4. tag 触发时 GITHUB_REF_NAME 是 tag 名，推到 tag 必然失败。改推默认分支。
+      # -----------------------------------------------------------------
+      - name: 提交产物回仓库（加固版 APK + 更新模板 + 下版配置）
+        if: always()
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -u
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # 推哪个分支：普通分支就用触发它的分支；tag / 其他情况推默认分支
+          TARGET="${GITHUB_REF_NAME}"
+          case "${GITHUB_REF}" in
+            refs/tags/*) TARGET="${DEFAULT_BRANCH:-main}" ;;
+            refs/heads/*) TARGET="${GITHUB_REF#refs/heads/}" ;;
+          esac
+          echo "== 产物将提交到分支：${TARGET}"
+
+          # 先把产物收进临时目录（后面 checkout 会动工作区）
+          rm -rf /tmp/rel-out && mkdir -p /tmp/rel-out
+          mkdir -p apk tools/update
+          cp -a apk /tmp/rel-out/apk 2>/dev/null || true
+          cp -a tools/update /tmp/rel-out/update 2>/dev/null || true
+
+          # 加固版 APK（公开发行版，文件名不带修饰词）→ apk/
+          shopt -s nullglob
+          copied=0
+          for f in dist/*.apk; do
+            case "$(basename "$f")" in
+              *-明文.apk|*-混淆.apk|*aligned.apk|*unsigned.apk|*base.apk) continue ;;
+            esac
+            cp -f "$f" /tmp/rel-out/apk/
+            echo "   待入库 APK：$(basename "$f")（$(stat -c%s "$f") 字节）"
+            copied=$((copied + 1))
+          done
+          if [ "$copied" -eq 0 ]; then
+            echo "::warning::本次没有可入库的加固版 APK（dist/ 里没有发行包，构建可能没走到签名）"
+            ls -lh dist 2>/dev/null || echo "   dist/ 不存在"
+          fi
+          for f in tools/update/update.json tools/update/app-config.next.json; do
+            [ -f "$f" ] && echo "   待入库发布文件：$f" || echo "::warning::缺少 $f"
+          done
+
+          # 有变化才提交；push 失败就重新同步远端再来一次（最多 3 次）
+          committed=0
+          pushed=0
+          for attempt in 1 2 3; do
+            echo "---- 第 $attempt 次尝试（fetch + 重建提交）----"
+            git fetch origin "${TARGET}" || echo "::warning::fetch ${TARGET} 失败，继续用当前基点"
+            if git rev-parse --verify "refs/remotes/origin/${TARGET}" >/dev/null 2>&1; then
+              git checkout -f -B "${TARGET}" "origin/${TARGET}"
+            fi
+
+            # 把产物铺回工作区（远端可能已有旧版 APK，覆盖式复制）
+            mkdir -p apk tools/update
+            [ -d /tmp/rel-out/apk ] && cp -a /tmp/rel-out/apk/. apk/ 2>/dev/null || true
+            [ -d /tmp/rel-out/update ] && cp -a /tmp/rel-out/update/. tools/update/ 2>/dev/null || true
+
+            git add -A apk tools/update
+            if git diff --cached --quiet; then
+              echo "产物与仓库一致，无需提交"
+              committed=1
+              pushed=1
+              break
+            fi
+            echo "== 本次将提交："
+            git diff --cached --stat | tail -n 20
+
+            git commit -m "chore(release): 产物入库（加固版 APK + update.json + app-config.next.json）[skip ci]" || {
+              echo "::warning::commit 失败，重试"; sleep 3; continue;
+            }
+            committed=1
+
+            if git push origin "HEAD:${TARGET}"; then
+              pushed=1
+              break
+            fi
+            echo "::warning::push 失败（第 $attempt 次），同步远端后重试"
+            sleep 5
+          done
+
+          if [ "$pushed" != "1" ]; then
+            echo "::error::产物没能推回仓库（分支 ${TARGET}）。常见原因："
+            echo "::error::  1) 仓库 Settings → Actions → Workflow permissions 不是 Read and write"
+            echo "::error::  2) 分支 ${TARGET} 有保护规则，禁止直接 push（需允许 github-actions[bot]）"
+            echo "::error::产物仍可在本次运行的 artifact（apk-${GITHUB_RUN_NUMBER}）里下载"
+            exit 1
+          fi
+          echo "已提交：$(git log --oneline -1)"
+
+      - name: 确认产物确实进了远端仓库
+        if: always()
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -u
+          TARGET="${GITHUB_REF_NAME}"
+          case "${GITHUB_REF}" in
+            refs/tags/*) TARGET="${DEFAULT_BRANCH:-main}" ;;
+            refs/heads/*) TARGET="${GITHUB_REF#refs/heads/}" ;;
+          esac
+          echo "== 工作区 apk/ =="
+          ls -lh apk/ 2>/dev/null || true
+          echo "== 工作区 tools/update/ =="
+          ls -lh tools/update/ 2>/dev/null || true
+
+          git fetch origin "${TARGET}" >/dev/null 2>&1 || true
+          echo "== 远端 ${TARGET} 分支 apk/ =="
+          git ls-tree -l "origin/${TARGET}" apk/ 2>/dev/null || echo "（查不到，可能没推上去）"
+          echo "== 远端 ${TARGET} 分支 tools/update/ =="
+          git ls-tree -l "origin/${TARGET}" tools/update/ 2>/dev/null || true
+
+          MISSING=0
+          for f in tools/update/update.json tools/update/app-config.next.json; do
+            if git cat-file -e "origin/${TARGET}:${f}" 2>/dev/null; then
+              echo "OK  远端有 ${f}"
+            else
+              echo "::error::远端缺少 ${f}"
+              MISSING=1
+            fi
+          done
+          if ! git ls-tree "origin/${TARGET}" apk/ 2>/dev/null | grep -q "\.apk"; then
+            echo "::warning::远端 apk/ 里没有 APK（构建失败时会这样，检查上面步骤）"
+          fi
+          exit "$MISSING"
+
+      - name: 打 tag 时发布 Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.apk
+            dist/update/update.json
+            dist/update/app-config.next.json
